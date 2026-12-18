@@ -1132,7 +1132,7 @@
       .replace(/^_+|_+$/g, '');
     const parts = ['거래명세표'];
     if (recClean) parts.push(recClean);
-    parts.push(supplier.ceoName);
+    parts.push(`${supplier.ceoName}(선진중기)`);
     parts.push(datePart);
     return `${parts.join('_')}.png`;
   }
