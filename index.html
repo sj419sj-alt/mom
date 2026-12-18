@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261218c" />
+  <link rel="stylesheet" href="styles.css?v=20261218d" />
 </head>
 <body>
   <!-- 상단 설정 영역 (모바일에서는 자연스럽게 스크롤되어 화면을 넓게 확보, 인쇄 시 숨김) -->
@@ -81,18 +81,8 @@
     <section id="paper-view" class="paper-stage" aria-label="거래명세표 양식">
       <div id="paper-scaler" class="paper-scaler">
         <article id="statement-sheet" class="statement-sheet" data-copy-theme="receiver">
-          <!-- 최상단: 권 / 호 / 거래명세표 -->
+          <!-- 최상단: 거래명세표 제목 단독 크게 표시 -->
           <div class="sheet-top">
-            <div class="book-no-group">
-              <div class="book-cell">
-                <input type="text" id="field-volume" class="cell-input align-right" maxlength="6" aria-label="권 번호" />
-                <span class="book-unit">권</span>
-              </div>
-              <div class="book-cell">
-                <input type="text" id="field-issue" class="cell-input align-right" maxlength="6" aria-label="호 번호" />
-                <span class="book-unit">호</span>
-              </div>
-            </div>
             <div class="sheet-title-wrap">
               <div class="sheet-title">거 래 명 세 표</div>
               <div class="sheet-copy-type">(<span id="display-copy-type">공급받는자용</span>)</div>
@@ -251,16 +241,6 @@
             <input type="text" id="easy-recipient" placeholder="예: (주)대한종합건설" />
           </div>
         </div>
-        <div class="easy-grid-2">
-          <div class="easy-field">
-            <label for="easy-volume">권 (선택)</label>
-            <input type="text" id="easy-volume" placeholder="비워두셔도 됩니다" />
-          </div>
-          <div class="easy-field">
-            <label for="easy-issue">호 (선택)</label>
-            <input type="text" id="easy-issue" placeholder="비워두셔도 됩니다" />
-          </div>
-        </div>
       </div>
 
       <div class="easy-card">
@@ -364,6 +344,6 @@
   <!-- 안내 토스트 -->
   <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261218c"></script>
+  <script src="app.js?v=20261218d"></script>
 </body>
 </html>

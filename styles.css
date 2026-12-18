@@ -409,61 +409,37 @@ select {
   --stamp-ink: #1d4ed8;
 }
 
-/* ---------- 1. 최상단 (권 / 호 / 거래명세표) ---------- */
+/* ---------- 1. 최상단 (거래명세표 제목 단독 크게 표시) ---------- */
 .sheet-top {
-  display: flex;
-  align-items: stretch;
-  border-top: 2px solid var(--form-border);
-  border-left: 2px solid var(--form-border);
-  border-right: 2px solid var(--form-border);
-  height: 48px;
-}
-
-.book-no-group {
-  width: 32%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-right: 1.2px solid var(--form-border);
-}
-
-.book-cell {
-  display: flex;
-  align-items: center;
-  padding: 0 7px;
-}
-
-.book-cell:first-child {
-  border-right: 1px solid var(--form-border);
-}
-
-.book-unit {
-  font-size: 15.5px;
-  font-weight: 700;
-  margin-left: 3px;
-  flex-shrink: 0;
-}
-
-.sheet-title-wrap {
-  width: 68%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0 10px;
+  border-top: 2px solid var(--form-border);
+  border-left: 2px solid var(--form-border);
+  border-right: 2px solid var(--form-border);
+  height: 56px;
+}
+
+.sheet-title-wrap {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 12px;
 }
 
 .sheet-title {
-  font-size: 26px;
+  font-size: 32px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.22em;
   line-height: 1;
 }
 
 .sheet-copy-type {
-  font-size: 15.5px;
+  font-size: 17.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  margin-top: 3px;
   white-space: nowrap;
 }
 

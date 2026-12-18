@@ -94,8 +94,6 @@
     const today = getTodayParts();
     return {
       supplierId: 'oh',
-      volume: '',
-      issue: '',
       copyType: '공급받는자용',
       year: today.year,
       month: today.month,
@@ -152,8 +150,6 @@
     supBizItem: document.getElementById('sup-biz-item'),
     displayCopyType: document.getElementById('display-copy-type'),
 
-    fieldVolume: document.getElementById('field-volume'),
-    fieldIssue: document.getElementById('field-issue'),
     fieldYear: document.getElementById('field-year'),
     fieldMonth: document.getElementById('field-month'),
     fieldDay: document.getElementById('field-day'),
@@ -176,8 +172,6 @@
     // 간편 입력 DOM
     easyDate: document.getElementById('easy-date'),
     easyRecipient: document.getElementById('easy-recipient'),
-    easyVolume: document.getElementById('easy-volume'),
-    easyIssue: document.getElementById('easy-issue'),
     easyItemsList: document.getElementById('easy-items-list'),
     btnEasyAddRow: document.getElementById('btn-easy-add-row'),
     easySummarySupply: document.getElementById('easy-summary-supply'),
@@ -498,8 +492,6 @@
     el.displayCopyType.textContent = state.copyType;
     el.statementSheet.dataset.copyTheme = isSupplierCopy ? 'supplier' : 'receiver';
 
-    setVal(el.fieldVolume, state.volume);
-    setVal(el.fieldIssue, state.issue);
     setVal(el.fieldYear, state.year);
     setVal(el.fieldMonth, state.month);
     setVal(el.fieldDay, state.day);
@@ -556,8 +548,6 @@
     }
 
     el.easyRecipient.value = state.recipient;
-    el.easyVolume.value = state.volume;
-    el.easyIssue.value = state.issue;
     el.easyPrevBalance.value = state.prevBalance;
     el.easyPaid.value = state.paid;
     el.easyReceiver.value = state.receiver;
@@ -811,7 +801,7 @@
     const MARGIN = 72;
     const contentW = 1482;
 
-    const topH = 104;
+    const topH = 116;
     const r1H = 82;
     const r2H = 86;
     const r3H = 106;
@@ -909,24 +899,20 @@
     let y = MARGIN;
 
     // -----------------------------------------
-    // 1. 최상단 헤더 (권 / 호 / 거래명세표)
+    // 1. 최상단 헤더 (거래명세표 제목 단독 크게 표시)
     // -----------------------------------------
-    const bookGroupW = Math.round(contentW * 0.32);
-    const bookHalfW = Math.round(bookGroupW / 2);
+    const mainTitle = '거  래  명  세  표';
+    const copyLabel = `(${state.copyType})`;
+    const titleGap = 28;
+    ctx.font = `800 66px ${FONT_SANS}`;
+    const mainW = ctx.measureText(mainTitle).width;
+    ctx.font = `700 35px ${FONT_SANS}`;
+    const subW = ctx.measureText(copyLabel).width;
+    const totalTitleW = mainW + titleGap + subW;
+    const titleStartX = X0 + (contentW - totalTitleW) / 2;
 
-    line(X0 + bookHalfW, y, X0 + bookHalfW, y + topH, 2);
-    line(X0 + bookGroupW, y, X0 + bookGroupW, y + topH, 2.4);
-
-    drawTextFit('권', X0 + bookHalfW - 22, y + topH / 2, 40, 32, '700', 'right', FORM_INK);
-    drawTextFit(state.volume, X0 + bookHalfW - 58, y + topH / 2, bookHalfW - 72, 30, '700', 'right', ENTRY_INK);
-
-    drawTextFit('호', X0 + bookGroupW - 22, y + topH / 2, 40, 32, '700', 'right', FORM_INK);
-    drawTextFit(state.issue, X0 + bookGroupW - 58, y + topH / 2, bookHalfW - 72, 30, '700', 'right', ENTRY_INK);
-
-    const titleAreaX = X0 + bookGroupW;
-    const titleAreaW = contentW - bookGroupW;
-    drawTextFit('거 래 명 세 표', titleAreaX + titleAreaW * 0.39, y + topH / 2, titleAreaW * 0.6, 54, '800', 'center', FORM_INK);
-    drawTextFit(`(${state.copyType})`, titleAreaX + titleAreaW * 0.82, y + topH / 2 + 5, titleAreaW * 0.34, 31, '700', 'center', FORM_INK);
+    drawTextFit(mainTitle, titleStartX, y + topH / 2, mainW + 10, 66, '800', 'left', FORM_INK);
+    drawTextFit(copyLabel, titleStartX + mainW + titleGap, y + topH / 2 + 8, subW + 10, 35, '700', 'left', FORM_INK);
 
     y += topH;
     line(X0, y, X1, y, 3.6);
@@ -1369,8 +1355,6 @@
         saveDraft();
       });
     };
-    bindSimple(el.fieldVolume, 'volume');
-    bindSimple(el.fieldIssue, 'issue');
     bindSimple(el.fieldYear, 'year');
     bindSimple(el.fieldMonth, 'month');
     bindSimple(el.fieldDay, 'day');
@@ -1538,16 +1522,6 @@
 
     el.easyRecipient.addEventListener('input', () => {
       state.recipient = el.easyRecipient.value;
-      saveDraft();
-      syncPaperView(false);
-    });
-    el.easyVolume.addEventListener('input', () => {
-      state.volume = el.easyVolume.value;
-      saveDraft();
-      syncPaperView(false);
-    });
-    el.easyIssue.addEventListener('input', () => {
-      state.issue = el.easyIssue.value;
       saveDraft();
       syncPaperView(false);
     });
