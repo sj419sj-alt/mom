@@ -233,58 +233,46 @@ select {
   gap: 8px;
 }
 
-.toggle-chip {
+.supplier-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-height: 38px;
-  padding: 6px 12px;
+  padding: 3px 4px 3px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
   border: 1px solid var(--line-soft);
-  cursor: pointer;
+}
+
+.switcher-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #44403c;
+  margin-right: 4px;
+}
+
+.supplier-btn {
+  min-height: 30px;
+  padding: 4px 13px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #57534e;
   font-size: 0.9rem;
-  font-weight: 600;
-  color: #292524;
-  user-select: none;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.toggle-chip input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
+.supplier-btn:hover {
+  color: #111827;
+  background: #ece7dd;
 }
 
-.toggle-track {
-  position: relative;
-  width: 36px;
-  height: 20px;
-  border-radius: 999px;
-  background: #cbd5e1;
-  transition: background-color 0.18s ease;
-  flex-shrink: 0;
-}
-
-.toggle-track::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  transition: transform 0.18s ease;
-}
-
-.toggle-chip input:checked + .toggle-track {
+.supplier-btn.active {
   background: var(--primary);
-}
-
-.toggle-chip input:checked + .toggle-track::after {
-  transform: translateX(16px);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
 }
 
 .select-chip {
@@ -675,40 +663,13 @@ select {
 }
 
 .ceo-cell {
-  justify-content: space-between;
-  padding: 2px 8px 2px 12px;
+  justify-content: center;
+  padding: 2px 8px;
 }
 
 .ceo-name {
   font-size: 19px;
-  letter-spacing: 0.06em;
-}
-
-.seal-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 21px;
-  height: 21px;
-  border: 1.2px solid #222222;
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 700;
-  color: #222222;
-  flex-shrink: 0;
-}
-
-/* 붉은 원형 도장 (사진 위치처럼 성명 우측 (인) 위에 겹쳐 찍힘) */
-.red-stamp {
-  position: absolute;
-  right: -18px;
-  top: 50%;
-  transform: translateY(-48%) rotate(-4deg);
-  width: 66px;
-  height: 66px;
-  pointer-events: none;
-  z-index: 5;
-  mix-blend-mode: multiply;
+  letter-spacing: 0.12em;
 }
 
 .address-text {
@@ -716,6 +677,18 @@ select {
   font-size: 16.5px;
   line-height: 1.28;
   letter-spacing: -0.01em;
+}
+
+.biz-type-text {
+  font-size: 16px;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.biz-type-text.long-text {
+  font-size: 14px;
+  letter-spacing: -0.04em;
 }
 
 .item-type-text {
@@ -1384,12 +1357,18 @@ select {
     gap: 6px;
   }
 
-  .toggle-chip,
+  .supplier-switcher,
   .select-chip,
   .btn-ghost,
   .btn-danger-ghost {
     min-height: 36px;
-    padding: 5px 9px;
+    padding: 4px 8px;
+    font-size: 0.84rem;
+  }
+
+  .supplier-btn {
+    min-height: 28px;
+    padding: 3px 10px;
     font-size: 0.84rem;
   }
 
@@ -1475,9 +1454,5 @@ select {
   .total-number-input:focus,
   .md-input:focus {
     background: transparent !important;
-  }
-
-  .red-stamp {
-    right: -12px;
   }
 }

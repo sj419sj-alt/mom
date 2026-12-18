@@ -39,17 +39,11 @@
       <!-- 보조 설정 및 보관함 -->
       <div class="secondary-controls">
         <div class="control-group">
-          <label class="toggle-chip" for="toggle-vat">
-            <input type="checkbox" id="toggle-vat" checked />
-            <span class="toggle-track" aria-hidden="true"></span>
-            <span class="toggle-text">부가세 10% 자동</span>
-          </label>
-
-          <label class="toggle-chip" for="toggle-stamp">
-            <input type="checkbox" id="toggle-stamp" checked />
-            <span class="toggle-track" aria-hidden="true"></span>
-            <span class="toggle-text">도장 표시</span>
-          </label>
+          <div class="supplier-switcher" role="group" aria-label="공급자 사업자 선택">
+            <span class="switcher-label">사업자</span>
+            <button type="button" id="btn-supplier-oh" class="supplier-btn active" data-supplier="oh" aria-pressed="true">오순자</button>
+            <button type="button" id="btn-supplier-heo" class="supplier-btn" data-supplier="heo" aria-pressed="false">허중완</button>
+          </div>
 
           <label class="select-chip" for="select-copy-type">
             <span>용도</span>
@@ -136,37 +130,25 @@
               <div class="calc-notice">아래와 같이 계산합니다.</div>
             </div>
 
-            <!-- 우측: 공급자 고정 정보 (등록번호, 상호, 성명, 사업장 소재지, 업태, 종목) -->
+            <!-- 우측: 공급자 고정 정보 (오순자 / 허중완 선택 전환) -->
             <div class="meta-right" aria-label="공급자 고정 정보">
               <div class="supplier-row row-reg">
                 <div class="sup-label stacked"><span>등 록</span><span>번 호</span></div>
-                <div class="sup-value fixed-stamp reg-number">467-21-01925</div>
+                <div id="sup-reg-no" class="sup-value fixed-stamp reg-number">467-21-01925</div>
               </div>
 
               <div class="supplier-row row-company">
                 <div class="sup-label">상 호</div>
-                <div class="sup-value fixed-stamp company-name">선진종합중기</div>
+                <div id="sup-company" class="sup-value fixed-stamp company-name">선진종합중기</div>
                 <div class="sup-sublabel stacked"><span>성</span><span>명</span></div>
                 <div class="sup-subvalue fixed-stamp ceo-cell">
-                  <span class="ceo-name">오순자</span>
-                  <span class="seal-mark" aria-hidden="true">인</span>
-                  <!-- 붉은 원형 도장 SVG (토글 가능) -->
-                  <svg id="red-stamp-svg" class="red-stamp" viewBox="0 0 100 100" aria-label="대표자 도장">
-                    <circle cx="50" cy="50" r="44" fill="none" stroke="#c82829" stroke-width="4.2" opacity="0.88" />
-                    <circle cx="50" cy="50" r="39.5" fill="none" stroke="#c82829" stroke-width="1" opacity="0.5" />
-                    <g fill="#c82829" opacity="0.88" font-family="'Noto Serif KR', serif" font-weight="900" text-anchor="middle">
-                      <text x="65" y="45" font-size="27">오</text>
-                      <text x="65" y="75" font-size="27">순</text>
-                      <text x="35" y="45" font-size="27">자</text>
-                      <text x="35" y="75" font-size="27">인</text>
-                    </g>
-                  </svg>
+                  <span id="sup-ceo" class="ceo-name">오순자</span>
                 </div>
               </div>
 
               <div class="supplier-row row-address">
                 <div class="sup-label stacked"><span>사업장</span><span>소재지</span></div>
-                <div class="sup-value fixed-stamp address-text">
+                <div id="sup-address" class="sup-value fixed-stamp address-text">
                   <span>부산광역시 동래구 미남로</span>
                   <span>38번길9(사직동)</span>
                 </div>
@@ -174,9 +156,9 @@
 
               <div class="supplier-row row-type">
                 <div class="sup-label">업 태</div>
-                <div class="sup-value fixed-stamp">건 설 업</div>
+                <div id="sup-biz-type" class="sup-value fixed-stamp biz-type-text">건 설 업</div>
                 <div class="sup-sublabel stacked"><span>종</span><span>목</span></div>
-                <div class="sup-subvalue fixed-stamp item-type-text">건설기계대여업</div>
+                <div id="sup-biz-item" class="sup-subvalue fixed-stamp item-type-text">건설기계대여업</div>
               </div>
             </div>
           </div>

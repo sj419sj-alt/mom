@@ -5,16 +5,33 @@
   const DRAFT_STORAGE_KEY = 'seonjin_statement_draft_v1';
   const HISTORY_STORAGE_KEY = 'seonjin_statement_history_v1';
 
-  // 고정 공급자 정보 (수정 불가)
-  const FIXED_SUPPLIER = Object.freeze({
-    regNo: '467-21-01925',
-    companyName: '선진종합중기',
-    ceoName: '오순자',
-    addressLine1: '부산광역시 동래구 미남로',
-    addressLine2: '38번길9(사직동)',
-    bizType: '건 설 업',
-    bizItem: '건설기계대여업',
+  // 선택 가능한 고정 공급자 정보 (오순자 / 허중완)
+  const SUPPLIERS = Object.freeze({
+    oh: Object.freeze({
+      id: 'oh',
+      regNo: '467-21-01925',
+      companyName: '선진종합중기',
+      ceoName: '오순자',
+      addressLine1: '부산광역시 동래구 미남로',
+      addressLine2: '38번길9(사직동)',
+      bizType: '건 설 업',
+      bizItem: '건설기계대여업',
+    }),
+    heo: Object.freeze({
+      id: 'heo',
+      regNo: '606-14-76265',
+      companyName: '선진종합중기',
+      ceoName: '허중완',
+      addressLine1: '부산광역시 동래구 미남로',
+      addressLine2: '38번길9(사직동)',
+      bizType: '건설기계 도급 및 대여',
+      bizItem: '중기 대여',
+    }),
   });
+
+  function getCurrentSupplier() {
+    return SUPPLIERS[state.supplierId] || SUPPLIERS.oh;
+  }
 
   function createEmptyRow() {
     return {
@@ -27,7 +44,6 @@
       supply: '',
       tax: '',
       manualSupply: false,
-      manualTax: false,
     };
   }
 
@@ -43,6 +59,7 @@
   function createInitialState() {
     const today = getTodayParts();
     return {
+      supplierId: 'oh',
       volume: '',
       issue: '',
       copyType: '공급받는자용',
@@ -50,8 +67,6 @@
       month: today.month,
       day: today.day,
       recipient: '',
-      autoVat: true,
-      showStamp: true,
       rows: Array.from({ length: ROW_COUNT }, createEmptyRow),
       sumUnitNote: '',
       prevBalance: '',
@@ -93,11 +108,16 @@
     btnReset: document.getElementById('btn-reset'),
     historyCount: document.getElementById('history-count'),
 
-    toggleVat: document.getElementById('toggle-vat'),
-    toggleStamp: document.getElementById('toggle-stamp'),
+    btnSupplierOh: document.getElementById('btn-supplier-oh'),
+    btnSupplierHeo: document.getElementById('btn-supplier-heo'),
+    supRegNo: document.getElementById('sup-reg-no'),
+    supCompany: document.getElementById('sup-company'),
+    supCeo: document.getElementById('sup-ceo'),
+    supBizType: document.getElementById('sup-biz-type'),
+    supBizItem: document.getElementById('sup-biz-item'),
+
     selectCopyType: document.getElementById('select-copy-type'),
     displayCopyType: document.getElementById('display-copy-type'),
-    redStampSvg: document.getElementById('red-stamp-svg'),
 
     fieldVolume: document.getElementById('field-volume'),
     fieldIssue: document.getElementById('field-issue'),
@@ -224,17 +244,6 @@
         row.supply = formatInt(Math.round(qty * unitPrice));
       } else if (row.qty === '' && row.unitPrice === '') {
         row.supply = '';
-      }
-    }
-
-    const supplyVal = parseNumber(row.supply);
-    if (!row.manualTax) {
-      if (state.autoVat && Number.isFinite(supplyVal) && supplyVal !== 0) {
-        row.tax = formatInt(Math.round(supplyVal * 0.1));
-      } else if (!state.autoVat) {
-        row.tax = '';
-      } else if (!Number.isFinite(supplyVal)) {
-        row.tax = '';
       }
     }
   }
@@ -441,11 +450,22 @@
       }
     };
 
-    el.toggleVat.checked = state.autoVat;
-    el.toggleStamp.checked = state.showStamp;
+    const supplier = getCurrentSupplier();
+    const isOh = supplier.id === 'oh';
+    el.btnSupplierOh.classList.toggle('active', isOh);
+    el.btnSupplierOh.setAttribute('aria-pressed', String(isOh));
+    el.btnSupplierHeo.classList.toggle('active', !isOh);
+    el.btnSupplierHeo.setAttribute('aria-pressed', String(!isOh));
+
+    el.supRegNo.textContent = supplier.regNo;
+    el.supCompany.textContent = supplier.companyName;
+    el.supCeo.textContent = supplier.ceoName;
+    el.supBizType.textContent = supplier.bizType;
+    el.supBizType.classList.toggle('long-text', supplier.bizType.length > 8);
+    el.supBizItem.textContent = supplier.bizItem;
+
     el.selectCopyType.value = state.copyType;
     el.displayCopyType.textContent = state.copyType;
-    el.redStampSvg.classList.toggle('hidden', !state.showStamp);
 
     setVal(el.fieldVolume, state.volume);
     setVal(el.fieldIssue, state.issue);
@@ -553,8 +573,8 @@
             <input type="text" data-easy-row="${i}" data-field="supply" inputmode="numeric" placeholder="자동 계산" value="${escapeAttr(r.supply)}" />
           </div>
           <div class="easy-field">
-            <label>세액 (자동)</label>
-            <input type="text" data-easy-row="${i}" data-field="tax" inputmode="numeric" placeholder="부가세 10%" value="${escapeAttr(r.tax)}" />
+            <label>세액 (필요 시 입력)</label>
+            <input type="text" data-easy-row="${i}" data-field="tax" inputmode="numeric" placeholder="비워두셔도 됩니다" value="${escapeAttr(r.tax)}" />
           </div>
         </div>
       `;
@@ -596,16 +616,9 @@
     if (field === 'supply') {
       row.supply = rawValue;
       row.manualSupply = rawValue.trim() !== '';
-      if (!row.manualTax) {
-        recalculateRow(row);
-      }
-    } else if (field === 'tax') {
-      row.tax = rawValue;
-      row.manualTax = rawValue.trim() !== '';
     } else if (field === 'qty' || field === 'unitPrice') {
       row[field] = rawValue;
       row.manualSupply = false;
-      row.manualTax = false;
       recalculateRow(row);
     } else {
       row[field] = rawValue;
@@ -616,13 +629,11 @@
     syncPaperView(true);
 
     if (isFromEasy) {
-      // 같은 간편 카드 안의 공급가액/세액 값만 즉시 갱신
+      // 같은 간편 카드 안의 공급가액 값만 즉시 갱신
       const card = el.easyItemsList.querySelector(`[data-easy-row="${rowIndex}"]`);
       if (card) {
         const supInput = card.querySelector('input[data-field="supply"]');
-        const taxInput = card.querySelector('input[data-field="tax"]');
         if (supInput && document.activeElement !== supInput) supInput.value = row.supply;
-        if (taxInput && document.activeElement !== taxInput) taxInput.value = row.tax;
       }
       updateEasySummaries();
     }
@@ -806,49 +817,35 @@
     line(supSubValX, y + r1H + r2H + r3H, supSubValX, y + metaH, 2);
 
     const STAMP_INK = '#131c31';
+    const supplier = getCurrentSupplier();
 
     // Row 1: 등록번호
     drawTextFit('등 록', rightX + supLabelW / 2, y + r1H * 0.33, supLabelW - 16, 29, '700');
     drawTextFit('번 호', rightX + supLabelW / 2, y + r1H * 0.70, supLabelW - 16, 29, '700');
-    drawTextFit(FIXED_SUPPLIER.regNo, supValX + (rightW - supLabelW) / 2, y + r1H / 2, rightW - supLabelW - 30, 48, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.regNo, supValX + (rightW - supLabelW) / 2, y + r1H / 2, rightW - supLabelW - 30, 48, '800', 'center', STAMP_INK);
 
-    // Row 2: 상호 / 성명
+    // Row 2: 상호 / 성명 (도장 없이 이름만 깔끔하게 표시)
     const r2Y = y + r1H;
     drawTextFit('상 호', rightX + supLabelW / 2, r2Y + r2H / 2, supLabelW - 16, 32, '700');
-    drawTextFit(FIXED_SUPPLIER.companyName, supValX + supMidValW / 2, r2Y + r2H / 2, supMidValW - 16, 40, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.companyName, supValX + supMidValW / 2, r2Y + r2H / 2, supMidValW - 16, 40, '800', 'center', STAMP_INK);
     drawTextFit('성', supSubLabelX + supSubLabelW / 2, r2Y + r2H * 0.33, supSubLabelW - 8, 27, '700');
     drawTextFit('명', supSubLabelX + supSubLabelW / 2, r2Y + r2H * 0.70, supSubLabelW - 8, 27, '700');
-    drawTextFit(FIXED_SUPPLIER.ceoName, supSubValX + (supSubValW - 60) / 2, r2Y + r2H / 2, supSubValW - 70, 38, '800', 'center', STAMP_INK);
-
-    // (인) 원형 기호
-    const sealCenterX = X1 - 32;
-    const sealCenterY = r2Y + r2H / 2;
-    ctx.beginPath();
-    ctx.arc(sealCenterX, sealCenterY, 20, 0, Math.PI * 2);
-    ctx.strokeStyle = '#222222';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    drawTextFit('인', sealCenterX, sealCenterY + 1, 30, 22, '700', 'center', '#222222');
+    drawTextFit(supplier.ceoName, supSubValX + supSubValW / 2, r2Y + r2H / 2, supSubValW - 24, 38, '800', 'center', STAMP_INK);
 
     // Row 3: 사업장 소재지
     const r3Y = r2Y + r2H;
     drawTextFit('사업장', rightX + supLabelW / 2, r3Y + r3H * 0.35, supLabelW - 14, 29, '700');
     drawTextFit('소재지', rightX + supLabelW / 2, r3Y + r3H * 0.69, supLabelW - 14, 29, '700');
-    drawTextFit(FIXED_SUPPLIER.addressLine1, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.35, rightW - supLabelW - 24, 33, '800', 'center', STAMP_INK);
-    drawTextFit(FIXED_SUPPLIER.addressLine2, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.69, rightW - supLabelW - 24, 33, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.addressLine1, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.35, rightW - supLabelW - 24, 33, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.addressLine2, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.69, rightW - supLabelW - 24, 33, '800', 'center', STAMP_INK);
 
     // Row 4: 업태 / 종목
     const r4Y = r3Y + r3H;
     drawTextFit('업 태', rightX + supLabelW / 2, r4Y + r4H / 2, supLabelW - 16, 32, '700');
-    drawTextFit(FIXED_SUPPLIER.bizType, supValX + supMidValW / 2, r4Y + r4H / 2, supMidValW - 16, 35, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.bizType, supValX + supMidValW / 2, r4Y + r4H / 2, supMidValW - 16, 35, '800', 'center', STAMP_INK);
     drawTextFit('종', supSubLabelX + supSubLabelW / 2, r4Y + r4H * 0.33, supSubLabelW - 8, 27, '700');
     drawTextFit('목', supSubLabelX + supSubLabelW / 2, r4Y + r4H * 0.70, supSubLabelW - 8, 27, '700');
-    drawTextFit(FIXED_SUPPLIER.bizItem, supSubValX + supSubValW / 2, r4Y + r4H / 2, supSubValW - 12, 31, '800', 'center', STAMP_INK);
-
-    // 붉은 도장 그리기 (성명 우측 (인) 위에 겹치도록)
-    if (state.showStamp) {
-      drawRedSealOnCanvas(ctx, X1 - 6, r2Y + r2H / 2, 62, FONT_SERIF);
-    }
+    drawTextFit(supplier.bizItem, supSubValX + supSubValW / 2, r4Y + r4H / 2, supSubValW - 12, 31, '800', 'center', STAMP_INK);
 
     y += metaH;
     line(X0, y, X1, y, 4.4);
@@ -1007,43 +1004,14 @@
     return canvas;
   }
 
-  function drawRedSealOnCanvas(ctx, cx, cy, radius, fontFamily) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-0.07);
-    ctx.globalAlpha = 0.86;
-    ctx.strokeStyle = '#c82829';
-    ctx.fillStyle = '#c82829';
-
-    ctx.lineWidth = 5.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius - 6, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.font = `900 ${Math.round(radius * 0.56)}px ${fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const dx = radius * 0.31;
-    const dy = radius * 0.32;
-    ctx.fillText('오', dx, -dy + 2);
-    ctx.fillText('순', dx, dy + 2);
-    ctx.fillText('자', -dx, -dy + 2);
-    ctx.fillText('인', -dx, dy + 2);
-    ctx.restore();
-  }
-
   function buildFileName() {
+    const supplier = getCurrentSupplier();
     const yy = state.year ? `20${state.year.padStart(2, '0')}` : '';
     const mm = state.month ? state.month.padStart(2, '0') : '';
     const dd = state.day ? state.day.padStart(2, '0') : '';
     const datePart = yy && mm && dd ? `${yy}${mm}${dd}` : '날짜미지정';
     const recClean = (state.recipient || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_');
-    return `선진종합중기_거래명세표_${datePart}${recClean ? '_' + recClean : ''}.png`;
+    return `선진종합중기_${supplier.ceoName}_거래명세표_${datePart}${recClean ? '_' + recClean : ''}.png`;
   }
 
   async function generateStatementImage() {
@@ -1166,6 +1134,7 @@
      ========================================================= */
   function saveCurrentToHistory() {
     const totals = computeTotals();
+    const supplier = getCurrentSupplier();
     const list = loadHistory();
     const record = {
       id: Date.now(),
@@ -1176,7 +1145,7 @@
         minute: '2-digit',
       }),
       title: state.recipient.trim() || '거래처 미입력',
-      dateLabel: `20${state.year || '__'}.${state.month || '__'}.${state.day || '__'}`,
+      dateLabel: `[${supplier.ceoName}] 20${state.year || '__'}.${state.month || '__'}.${state.day || '__'}`,
       totalLabel: totals.totalNumberStr ? `₩ ${totals.totalNumberStr}` : '금액 없음',
       snapshot: JSON.parse(JSON.stringify(state)),
     };
@@ -1319,14 +1288,12 @@
 
     // 새로 쓰기
     el.btnReset.addEventListener('click', () => {
-      const ok = window.confirm('입력한 내용을 모두 비우고 새 거래명세표를 작성할까요?\n(선진종합중기 고정 정보는 그대로 유지됩니다)');
+      const ok = window.confirm('입력한 내용을 모두 비우고 새 거래명세표를 작성할까요?\n(선택한 사업자 고정 정보는 그대로 유지됩니다)');
       if (!ok) return;
-      const keepVat = state.autoVat;
-      const keepStamp = state.showStamp;
+      const keepSupplier = state.supplierId;
       const keepCopyType = state.copyType;
       state = createInitialState();
-      state.autoVat = keepVat;
-      state.showStamp = keepStamp;
+      state.supplierId = keepSupplier;
       state.copyType = keepCopyType;
       easyVisibleRows = 1;
       saveDraft();
@@ -1335,25 +1302,16 @@
       showToast('새 거래명세표로 초기화했습니다.');
     });
 
-    // 설정 토글
-    el.toggleVat.addEventListener('change', () => {
-      state.autoVat = el.toggleVat.checked;
-      state.rows.forEach((row) => {
-        row.manualTax = false;
-        recalculateRow(row);
-      });
-      clearTotalOverrides();
+    // 사업자 선택 (오순자 / 허중완)
+    const selectSupplier = (supplierId) => {
+      if (!SUPPLIERS[supplierId] || state.supplierId === supplierId) return;
+      state.supplierId = supplierId;
       saveDraft();
       syncPaperView(false);
-      if (currentView === 'easy') renderEasyEditor();
-      showToast(state.autoVat ? '부가세 10% 자동 계산을 켰습니다.' : '부가세 자동 계산을 껐습니다.');
-    });
-
-    el.toggleStamp.addEventListener('change', () => {
-      state.showStamp = el.toggleStamp.checked;
-      saveDraft();
-      syncPaperView(false);
-    });
+      showToast(`${SUPPLIERS[supplierId].ceoName} 사업자 정보로 변경했습니다.`);
+    };
+    el.btnSupplierOh.addEventListener('click', () => selectSupplier('oh'));
+    el.btnSupplierHeo.addEventListener('click', () => selectSupplier('heo'));
 
     el.selectCopyType.addEventListener('change', () => {
       state.copyType = el.selectCopyType.value;
