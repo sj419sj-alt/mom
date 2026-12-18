@@ -1125,8 +1125,16 @@
     const mm = state.month ? state.month.padStart(2, '0') : '';
     const dd = state.day ? state.day.padStart(2, '0') : '';
     const datePart = yy && mm && dd ? `${yy}${mm}${dd}` : '날짜미지정';
-    const recClean = (state.recipient || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_');
-    return `선진종합중기_${supplier.ceoName}_${state.copyType}_${datePart}${recClean ? '_' + recClean : ''}.png`;
+    const recClean = (state.recipient || '')
+      .trim()
+      .replace(/\r?\n/g, ' ')
+      .replace(/[\\/:*?"<>|\s]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const parts = ['거래명세표'];
+    if (recClean) parts.push(recClean);
+    parts.push(supplier.ceoName);
+    parts.push(datePart);
+    return `${parts.join('_')}.png`;
   }
 
   async function generateStatementImage() {
@@ -1178,9 +1186,10 @@
     if (!lastGeneratedBlob) return;
     try {
       const file = new File([lastGeneratedBlob], lastGeneratedFileName, { type: 'image/png' });
+      const titleText = lastGeneratedFileName.replace(/\.png$/i, '');
       await navigator.share({
-        title: '선진종합중기 거래명세표',
-        text: `${state.recipient ? state.recipient + ' ' : ''}선진종합중기 거래명세표입니다.`,
+        title: titleText,
+        text: titleText,
         files: [file],
       });
       showToast('공유 창을 열었습니다.');
