@@ -789,8 +789,8 @@ select {
   border-right: 2px solid #111111;
 }
 
-.col-md { width: 6.8%; }
-.col-item { width: 31.2%; }
+.col-md { width: 8.2%; }
+.col-item { width: 29.8%; }
 .col-spec { width: 11.2%; }
 .col-qty { width: 9.8%; }
 .col-price { width: 11.5%; }
@@ -821,42 +821,10 @@ select {
   vertical-align: middle;
 }
 
-/* 월/일 사선 셀 (첨부 사진처럼 좌하→우상 대각선) */
-.md-cell {
-  position: relative;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cline x1='0' y1='100' x2='100' y2='0' stroke='%23111111' stroke-width='2.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-}
-
-.md-input {
-  position: absolute;
-  width: 24px;
-  height: 16px;
-  border: none;
-  background: transparent;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #111111;
-  outline: none;
-  padding: 0;
-  text-align: center;
-  line-height: 1;
-}
-
-.md-input:focus {
-  background: rgba(29, 78, 216, 0.14);
-  border-radius: 2px;
-}
-
-.md-month {
-  top: 2px;
-  left: 1px;
-}
-
-.md-day {
-  bottom: 2px;
-  right: 1px;
+.md-single-input {
+  padding: 2px 3px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
 }
 
 /* 일반 셀 입력창 */

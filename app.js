@@ -35,8 +35,7 @@
 
   function createEmptyRow() {
     return {
-      month: '',
-      day: '',
+      md: '',
       item: '',
       spec: '',
       qty: '',
@@ -45,6 +44,30 @@
       tax: '',
       manualSupply: false,
     };
+  }
+
+  function normalizeRow(raw) {
+    const base = createEmptyRow();
+    if (!raw) return base;
+    const merged = { ...base, ...raw };
+    if (!merged.md && (raw.month || raw.day)) {
+      merged.md = [raw.month, raw.day].filter(Boolean).join('/');
+    }
+    delete merged.month;
+    delete merged.day;
+    return merged;
+  }
+
+  function formatMdInput(str) {
+    const trimmed = String(str || '').trim();
+    if (!trimmed) return '';
+    if (/^\d{1,2}[.\-\s]\d{1,2}$/.test(trimmed)) {
+      return trimmed.replace(/[.\-\s]+/, '/');
+    }
+    if (/^\d{4}$/.test(trimmed)) {
+      return `${trimmed.slice(0, 2)}/${trimmed.slice(2)}`;
+    }
+    return trimmed;
   }
 
   function getTodayParts() {
@@ -382,10 +405,7 @@
       if (!parsed || !Array.isArray(parsed.rows)) return null;
       const base = createInitialState();
       const merged = { ...base, ...parsed };
-      merged.rows = Array.from({ length: ROW_COUNT }, (_, i) => ({
-        ...createEmptyRow(),
-        ...(parsed.rows[i] || {}),
-      }));
+      merged.rows = Array.from({ length: ROW_COUNT }, (_, i) => normalizeRow(parsed.rows[i]));
       return merged;
     } catch (_) {
       return null;
@@ -425,10 +445,7 @@
       const tr = document.createElement('tr');
       tr.dataset.row = String(i);
       tr.innerHTML = `
-        <td class="md-cell">
-          <input type="text" class="md-input md-month" data-row="${i}" data-field="month" inputmode="numeric" maxlength="2" aria-label="${i + 1}번째 줄 월" />
-          <input type="text" class="md-input md-day" data-row="${i}" data-field="day" inputmode="numeric" maxlength="2" aria-label="${i + 1}번째 줄 일" />
-        </td>
+        <td><input type="text" class="cell-input align-center md-single-input" data-row="${i}" data-field="md" maxlength="5" aria-label="${i + 1}번째 줄 월일 (예: 12/16)" /></td>
         <td><input type="text" class="cell-input align-left" data-row="${i}" data-field="item" aria-label="${i + 1}번째 줄 품목" /></td>
         <td><input type="text" class="cell-input align-center" data-row="${i}" data-field="spec" aria-label="${i + 1}번째 줄 규격" /></td>
         <td><input type="text" class="cell-input align-right" data-row="${i}" data-field="qty" inputmode="decimal" aria-label="${i + 1}번째 줄 수량" /></td>
@@ -504,7 +521,7 @@
     let lastFilled = -1;
     for (let i = 0; i < ROW_COUNT; i++) {
       const r = state.rows[i];
-      if (r.month || r.day || r.item || r.spec || r.qty || r.unitPrice || r.supply || r.tax) {
+      if (r.md || r.item || r.spec || r.qty || r.unitPrice || r.supply || r.tax) {
         lastFilled = i;
       }
     }
@@ -546,11 +563,8 @@
         </div>
         <div class="easy-item-grid">
           <div class="easy-field">
-            <label>월 / 일</label>
-            <div class="easy-md-pair">
-              <input type="text" data-easy-row="${i}" data-field="month" inputmode="numeric" maxlength="2" placeholder="월" value="${escapeAttr(r.month)}" />
-              <input type="text" data-easy-row="${i}" data-field="day" inputmode="numeric" maxlength="2" placeholder="일" value="${escapeAttr(r.day)}" />
-            </div>
+            <label>월일</label>
+            <input type="text" data-easy-row="${i}" data-field="md" maxlength="5" placeholder="예: 12/16" value="${escapeAttr(r.md)}" />
           </div>
           <div class="easy-field">
             <label>규격</label>
@@ -642,6 +656,15 @@
   function handleRowFieldBlur(rowIndex, field, inputEl) {
     const row = state.rows[rowIndex];
     if (!row) return;
+
+    if (field === 'md') {
+      const formatted = formatMdInput(row.md);
+      row.md = formatted;
+      if (inputEl) inputEl.value = formatted;
+      saveDraft();
+      syncPaperView(false);
+      return;
+    }
 
     if (field === 'unitPrice' || field === 'supply' || field === 'tax') {
       const formatted = sanitizeMoneyInput(row[field]);
@@ -871,7 +894,7 @@
     // -----------------------------------------
     // 4. 품목 내역 테이블 (7열 × 14행 + 계)
     // -----------------------------------------
-    const colRatios = [0.068, 0.312, 0.112, 0.098, 0.115, 0.175, 0.12];
+    const colRatios = [0.082, 0.298, 0.112, 0.098, 0.115, 0.175, 0.12];
     const colXs = [X0];
     let accX = X0;
     for (let i = 0; i < colRatios.length; i++) {
@@ -895,16 +918,11 @@
 
     for (let r = 0; r < ROW_COUNT; r++) {
       const rowData = state.rows[r];
-      const ry0 = y;
       const ryMid = y + rowH / 2;
 
-      // 월/일 대각선 사선 (좌하 → 우상)
-      line(colXs[0], ry0 + rowH, colXs[1], ry0, 2);
-      if (rowData.month) {
-        drawTextFit(rowData.month, colXs[0] + (colXs[1] - colXs[0]) * 0.28, ry0 + rowH * 0.28, 44, 24, '600', 'center');
-      }
-      if (rowData.day) {
-        drawTextFit(rowData.day, colXs[0] + (colXs[1] - colXs[0]) * 0.72, ry0 + rowH * 0.74, 44, 24, '600', 'center');
+      // 월일 (예: 12/16 가운데 정렬)
+      if (rowData.md) {
+        drawTextFit(rowData.md, (colXs[0] + colXs[1]) / 2, ryMid, colXs[1] - colXs[0] - 14, 30, '500', 'center');
       }
 
       // 품목 (좌측 정렬)
@@ -1261,10 +1279,7 @@
           state = {
             ...createInitialState(),
             ...found.snapshot,
-            rows: Array.from({ length: ROW_COUNT }, (_, i) => ({
-              ...createEmptyRow(),
-              ...(found.snapshot.rows[i] || {}),
-            })),
+            rows: Array.from({ length: ROW_COUNT }, (_, i) => normalizeRow(found.snapshot.rows[i])),
           };
           easyVisibleRows = getActiveEasyRowCount();
           saveDraft();
