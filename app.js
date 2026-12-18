@@ -2,8 +2,8 @@
   'use strict';
 
   const ROW_COUNT = 14;
+  const PAPER_BASE_WIDTH = 740;
   const DRAFT_STORAGE_KEY = 'seonjin_statement_draft_v1';
-  const HISTORY_STORAGE_KEY = 'seonjin_statement_history_v1';
 
   // 선택 가능한 고정 공급자 정보 (오순자 / 허중완)
   const SUPPLIERS = Object.freeze({
@@ -95,7 +95,6 @@
       prevBalance: '',
       paid: '',
       receiver: '',
-      // 수동 수정 오버라이드 (비어 있으면 자동 계산)
       manualTotalKorean: null,
       manualTotalNumber: null,
       manualSumSupply: null,
@@ -121,25 +120,24 @@
     easyView: document.getElementById('easy-view'),
     paperZoomBar: document.getElementById('paper-zoom-bar'),
     paperScaler: document.getElementById('paper-scaler'),
+    statementSheet: document.getElementById('statement-sheet'),
     btnToggleFit: document.getElementById('btn-toggle-fit'),
 
-    btnSaveImage: document.getElementById('btn-save-image'),
-    btnCopyImage: document.getElementById('btn-copy-image'),
-    btnPrint: document.getElementById('btn-print'),
-    btnSaveRecord: document.getElementById('btn-save-record'),
-    btnOpenHistory: document.getElementById('btn-open-history'),
+    saveImageBtns: document.querySelectorAll('.js-save-image'),
+    printBtns: document.querySelectorAll('.js-print'),
+
     btnReset: document.getElementById('btn-reset'),
-    historyCount: document.getElementById('history-count'),
 
     btnSupplierOh: document.getElementById('btn-supplier-oh'),
     btnSupplierHeo: document.getElementById('btn-supplier-heo'),
+    btnCopyReceiver: document.getElementById('btn-copy-receiver'),
+    btnCopySupplier: document.getElementById('btn-copy-supplier'),
+
     supRegNo: document.getElementById('sup-reg-no'),
     supCompany: document.getElementById('sup-company'),
     supCeo: document.getElementById('sup-ceo'),
     supBizType: document.getElementById('sup-biz-type'),
     supBizItem: document.getElementById('sup-biz-item'),
-
-    selectCopyType: document.getElementById('select-copy-type'),
     displayCopyType: document.getElementById('display-copy-type'),
 
     fieldVolume: document.getElementById('field-volume'),
@@ -184,10 +182,6 @@
     generatedPreviewImg: document.getElementById('generated-preview-img'),
     btnModalDownload: document.getElementById('btn-modal-download'),
     btnModalShare: document.getElementById('btn-modal-share'),
-    btnModalCopy: document.getElementById('btn-modal-copy'),
-
-    historyModal: document.getElementById('history-modal'),
-    historyList: document.getElementById('history-list'),
     toast: document.getElementById('toast'),
   };
 
@@ -256,7 +250,26 @@
   }
 
   /* =========================================================
-     자동 계산 로직
+     긴 거래처명 자동 크기·높이 조절 (절대 잘리지 않도록)
+     ========================================================= */
+  function adjustRecipientDisplay() {
+    const ta = el.fieldRecipient;
+    if (!ta) return;
+    const len = ta.value.trim().length;
+
+    let fontSize = 21;
+    if (len > 22) fontSize = 13;
+    else if (len > 16) fontSize = 14.5;
+    else if (len > 11) fontSize = 16.5;
+    else if (len > 7) fontSize = 18.5;
+
+    ta.style.fontSize = `${fontSize}px`;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(78, Math.max(30, ta.scrollHeight))}px`;
+  }
+
+  /* =========================================================
+     자동 계산 로직 (수량 × 단가 → 공급가액, 세액은 직접 입력)
      ========================================================= */
   function recalculateRow(row) {
     const qty = parseNumber(row.qty);
@@ -392,9 +405,7 @@
   function saveDraft() {
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(state));
-    } catch (_) {
-      // 저장 공간 제한 시 무시
-    }
+    } catch (_) {}
   }
 
   function loadDraft() {
@@ -410,30 +421,6 @@
     } catch (_) {
       return null;
     }
-  }
-
-  function loadHistory() {
-    try {
-      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function saveHistory(list) {
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list));
-    } catch (_) {
-      showToast('저장 공간이 부족해 보관하지 못했습니다.');
-    }
-    updateHistoryBadge();
-  }
-
-  function updateHistoryBadge() {
-    const list = loadHistory();
-    el.historyCount.textContent = String(list.length);
   }
 
   /* =========================================================
@@ -467,6 +454,7 @@
       }
     };
 
+    // 사업자 전환
     const supplier = getCurrentSupplier();
     const isOh = supplier.id === 'oh';
     el.btnSupplierOh.classList.toggle('active', isOh);
@@ -481,8 +469,14 @@
     el.supBizType.classList.toggle('long-text', supplier.bizType.length > 8);
     el.supBizItem.textContent = supplier.bizItem;
 
-    el.selectCopyType.value = state.copyType;
+    // 용도 전환 (공급받는자용: 검정 양식 / 공급자용: 적색 양식)
+    const isSupplierCopy = state.copyType === '공급자용';
+    el.btnCopyReceiver.classList.toggle('active', !isSupplierCopy);
+    el.btnCopyReceiver.setAttribute('aria-pressed', String(!isSupplierCopy));
+    el.btnCopySupplier.classList.toggle('active', isSupplierCopy);
+    el.btnCopySupplier.setAttribute('aria-pressed', String(isSupplierCopy));
     el.displayCopyType.textContent = state.copyType;
+    el.statementSheet.dataset.copyTheme = isSupplierCopy ? 'supplier' : 'receiver';
 
     setVal(el.fieldVolume, state.volume);
     setVal(el.fieldIssue, state.issue);
@@ -490,6 +484,7 @@
     setVal(el.fieldMonth, state.month);
     setVal(el.fieldDay, state.day);
     setVal(el.fieldRecipient, state.recipient);
+    adjustRecipientDisplay();
 
     const rowInputs = el.itemsTbody.querySelectorAll('input[data-row]');
     rowInputs.forEach((input) => {
@@ -643,7 +638,6 @@
     syncPaperView(true);
 
     if (isFromEasy) {
-      // 같은 간편 카드 안의 공급가액 값만 즉시 갱신
       const card = el.easyItemsList.querySelector(`[data-easy-row="${rowIndex}"]`);
       if (card) {
         const supInput = card.querySelector('input[data-field="supply"]');
@@ -686,25 +680,28 @@
      ========================================================= */
   function updateMobilePaperScale() {
     const stageWidth = el.paperView.clientWidth;
-    const sheetWidth = 794;
 
-    if (window.innerWidth > 820 || !mobileFitMode || stageWidth >= sheetWidth) {
+    if (window.innerWidth > 820 || !mobileFitMode || stageWidth >= PAPER_BASE_WIDTH) {
       el.paperScaler.style.transform = '';
       el.paperScaler.style.height = '';
+      el.paperView.style.overflowX = 'auto';
       el.btnToggleFit.textContent = '한눈에 보기';
       return;
     }
 
-    const scale = Math.max(0.38, (stageWidth - 4) / sheetWidth);
+    const scale = Math.max(0.4, (stageWidth - 2) / PAPER_BASE_WIDTH);
     el.paperScaler.style.transform = `scale(${scale})`;
-    const sheetHeight = document.getElementById('statement-sheet').offsetHeight;
+    const sheetHeight = el.statementSheet.offsetHeight;
     el.paperScaler.style.height = `${Math.ceil(sheetHeight * scale)}px`;
+    el.paperView.style.overflowX = 'hidden';
+    el.paperView.scrollLeft = 0;
     el.btnToggleFit.textContent = '크게 보기';
   }
 
   /* =========================================================
-     고화질 PNG 렌더링 (HTML5 Canvas 2D, A4 1654×2339px)
-     - 모바일·아이폰·안드로이드·PC 어디서나 글자 잘림 없이 선명하게 출력
+     고화질 PNG 렌더링 (상·하·좌·우 4면 여백 100% 동일!)
+     - 공급받는자용(검정) / 공급자용(적색) 테마 동일 반영
+     - 긴 거래처명 2줄 자동 줄바꿈 + 크기 자동 맞춤
      ========================================================= */
   async function renderStatementToCanvas() {
     if (document.fonts && document.fonts.ready) {
@@ -713,28 +710,45 @@
       } catch (_) {}
     }
 
-    const W = 1654;
-    const H = 2339;
+    // 실제 표 높이를 정확히 합산해 상하좌우 4면 여백을 72px로 완전히 통일
+    const MARGIN = 72;
+    const contentW = 1482;
+
+    const topH = 104;
+    const r1H = 82;
+    const r2H = 86;
+    const r3H = 106;
+    const r4H = 90;
+    const metaH = r1H + r2H + r3H + r4H; // 364
+    const totalBarH = 112;
+    const thH = 74;
+    const rowH = 74;
+    const subH = 78;
+    const ftH1 = 80;
+    const ftH2 = 82;
+
+    const contentH = topH + metaH + totalBarH + thH + ROW_COUNT * rowH + subH + ftH1 + ftH2;
+    const W = contentW + MARGIN * 2; // 1626
+    const H = contentH + MARGIN * 2; // 2074 (상·하·좌·우 모두 정확히 72px)
+
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // 순백 배경
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
     const FONT_SANS = '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
-    const FONT_SERIF = '"Noto Serif KR", "Batang", serif';
+    const isSupplierCopy = state.copyType === '공급자용';
+    const FORM_INK = isSupplierCopy ? '#b91c1c' : '#111111';
+    const STAMP_INK = isSupplierCopy ? '#881313' : '#131c31';
+    const ENTRY_INK = '#111111';
 
-    const M_L = 86;
-    const M_R = 86;
-    const M_T = 76;
-    const contentW = W - M_L - M_R; // 1482
-    const X0 = M_L;
-    const X1 = M_L + contentW;
+    const X0 = MARGIN;
+    const X1 = MARGIN + contentW;
 
-    const line = (x1, y1, x2, y2, width = 2, color = '#111111') => {
+    const line = (x1, y1, x2, y2, width = 2, color = FORM_INK) => {
       ctx.beginPath();
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
@@ -743,43 +757,73 @@
       ctx.stroke();
     };
 
-    const drawTextFit = (text, x, y, maxW, fontSize, weight = '600', align = 'center', color = '#111111', family = FONT_SANS) => {
+    const drawTextFit = (text, x, y, maxW, fontSize, weight = '600', align = 'center', color = FORM_INK) => {
       if (!text) return;
       let size = fontSize;
       ctx.fillStyle = color;
       ctx.textAlign = align;
       ctx.textBaseline = 'middle';
-      ctx.font = `${weight} ${size}px ${family}`;
+      ctx.font = `${weight} ${size}px ${FONT_SANS}`;
       while (maxW > 10 && ctx.measureText(text).width > maxW && size > 14) {
         size -= 1.5;
-        ctx.font = `${weight} ${size}px ${family}`;
+        ctx.font = `${weight} ${size}px ${FONT_SANS}`;
       }
       ctx.fillText(text, x, y);
     };
 
+    // 긴 거래처명 2줄 자동 분할 출력
+    const drawRecipientText = (rawText, centerX, centerY, maxW) => {
+      const text = String(rawText || '').trim();
+      if (!text) return;
+
+      // 사용자가 직접 줄바꿈한 경우 존중
+      let lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (lines.length === 1) {
+        ctx.font = `700 44px ${FONT_SANS}`;
+        if (ctx.measureText(text).width > maxW && text.length >= 8) {
+          const mid = Math.ceil(text.length / 2);
+          // 공백 기준으로 나누되, 공백이 없으면 절반 지점에서 깔끔하게 분할
+          const spaceIdx = text.lastIndexOf(' ', mid + 2);
+          if (spaceIdx > 2 && spaceIdx < text.length - 1) {
+            lines = [text.slice(0, spaceIdx).trim(), text.slice(spaceIdx + 1).trim()];
+          } else {
+            lines = [text.slice(0, mid), text.slice(mid)];
+          }
+        }
+      }
+
+      if (lines.length === 1) {
+        drawTextFit(lines[0], centerX, centerY, maxW, 44, '700', 'center', ENTRY_INK);
+      } else {
+        const line1 = lines[0];
+        const line2 = lines.slice(1).join(' ');
+        drawTextFit(line1, centerX, centerY - 24, maxW, 34, '700', 'center', ENTRY_INK);
+        drawTextFit(line2, centerX, centerY + 24, maxW, 34, '700', 'center', ENTRY_INK);
+      }
+    };
+
     const totals = computeTotals();
-    let y = M_T;
+    let y = MARGIN;
 
     // -----------------------------------------
     // 1. 최상단 헤더 (권 / 호 / 거래명세표)
     // -----------------------------------------
-    const topH = 104;
-    const bookGroupW = Math.round(contentW * 0.34);
+    const bookGroupW = Math.round(contentW * 0.32);
     const bookHalfW = Math.round(bookGroupW / 2);
 
     line(X0 + bookHalfW, y, X0 + bookHalfW, y + topH, 2);
-    line(X0 + bookGroupW, y, X0 + bookGroupW, y + topH, 2.2);
+    line(X0 + bookGroupW, y, X0 + bookGroupW, y + topH, 2.4);
 
-    drawTextFit('권', X0 + bookHalfW - 22, y + topH / 2, 40, 32, '600', 'right');
-    drawTextFit(state.volume, X0 + bookHalfW - 58, y + topH / 2, bookHalfW - 72, 30, '700', 'right');
+    drawTextFit('권', X0 + bookHalfW - 22, y + topH / 2, 40, 32, '700', 'right', FORM_INK);
+    drawTextFit(state.volume, X0 + bookHalfW - 58, y + topH / 2, bookHalfW - 72, 30, '700', 'right', ENTRY_INK);
 
-    drawTextFit('호', X0 + bookGroupW - 22, y + topH / 2, 40, 32, '600', 'right');
-    drawTextFit(state.issue, X0 + bookGroupW - 58, y + topH / 2, bookHalfW - 72, 30, '700', 'right');
+    drawTextFit('호', X0 + bookGroupW - 22, y + topH / 2, 40, 32, '700', 'right', FORM_INK);
+    drawTextFit(state.issue, X0 + bookGroupW - 58, y + topH / 2, bookHalfW - 72, 30, '700', 'right', ENTRY_INK);
 
     const titleAreaX = X0 + bookGroupW;
     const titleAreaW = contentW - bookGroupW;
-    drawTextFit('거 래 명 세 표', titleAreaX + titleAreaW * 0.38, y + topH / 2, titleAreaW * 0.62, 54, '800', 'center');
-    drawTextFit(`(${state.copyType})`, titleAreaX + titleAreaW * 0.81, y + topH / 2 + 5, titleAreaW * 0.36, 31, '600', 'center');
+    drawTextFit('거 래 명 세 표', titleAreaX + titleAreaW * 0.39, y + topH / 2, titleAreaW * 0.6, 54, '800', 'center', FORM_INK);
+    drawTextFit(`(${state.copyType})`, titleAreaX + titleAreaW * 0.82, y + topH / 2 + 5, titleAreaW * 0.34, 31, '700', 'center', FORM_INK);
 
     y += topH;
     line(X0, y, X1, y, 3.6);
@@ -787,20 +831,11 @@
     // -----------------------------------------
     // 2. 상단 정보 (좌: 날짜/귀하, 우: 공급자 고정)
     // -----------------------------------------
-    const leftW = Math.round(contentW * 0.425);
+    const leftW = Math.round(contentW * 0.42);
     const rightX = X0 + leftW;
     const rightW = contentW - leftW;
 
-    const r1H = 82; // 등록번호 / 날짜
-    const r2H = 86; // 상호·성명
-    const r3H = 106; // 사업장소재지
-    const r4H = 90; // 업태·종목 / 아래와 같이 계산합니다
-    const metaH = r1H + r2H + r3H + r4H;
-
-    // 좌/우 중앙 수직선
     line(rightX, y, rightX, y + metaH, 3.6);
-
-    // 좌측 영역
     line(X0, y + r1H, rightX, y + r1H, 2);
     line(X0, y + r1H + r2H + r3H, rightX, y + r1H + r2H + r3H, 2);
 
@@ -809,20 +844,20 @@
     const yr = state.year ? state.year : '  ';
     const mo = state.month ? state.month : '  ';
     const da = state.day ? state.day : '  ';
-    drawTextFit(`20 ${yr} 년   ${mo} 월   ${da} 일`, X0 + leftW / 2, dateMidY, leftW - 32, 34, '700', 'center');
+    drawTextFit(`20 ${yr} 년   ${mo} 월   ${da} 일`, X0 + leftW / 2, dateMidY, leftW - 32, 34, '700', 'center', ENTRY_INK);
 
-    // 귀하
+    // 귀하 (긴 거래처명 2줄 지원)
     const recMidY = y + r1H + (r2H + r3H) / 2;
-    drawTextFit('귀하', rightX - 36, recMidY, 130, 52, '800', 'right');
-    drawTextFit(state.recipient, X0 + (leftW - 155) / 2, recMidY, leftW - 175, 44, '700', 'center');
+    drawTextFit('귀하', rightX - 30, recMidY, 120, 50, '800', 'right', FORM_INK);
+    drawRecipientText(state.recipient, X0 + (leftW - 140) / 2, recMidY, leftW - 166);
 
     // 아래와 같이 계산합니다
-    drawTextFit('아래와 같이 계산합니다.', X0 + leftW / 2, y + r1H + r2H + r3H + r4H / 2, leftW - 30, 35, '700', 'center');
+    drawTextFit('아래와 같이 계산합니다.', X0 + leftW / 2, y + r1H + r2H + r3H + r4H / 2, leftW - 30, 35, '700', 'center', FORM_INK);
 
     // 우측 공급자 고정 블록
-    const supLabelW = 156;
-    const supSubLabelW = 60;
-    const supSubValW = 278;
+    const supLabelW = 152;
+    const supSubLabelW = 58;
+    const supSubValW = 266;
     const supMidValW = rightW - supLabelW - supSubLabelW - supSubValW;
     const supValX = rightX + supLabelW;
     const supSubLabelX = supValX + supMidValW;
@@ -833,13 +868,11 @@
     line(rightX, y + r1H + r2H, X1, y + r1H + r2H, 2);
     line(rightX, y + r1H + r2H + r3H, X1, y + r1H + r2H + r3H, 2);
 
-    // 성명 / 종목 보조 수직선
     line(supSubLabelX, y + r1H, supSubLabelX, y + r1H + r2H, 2);
     line(supSubValX, y + r1H, supSubValX, y + r1H + r2H, 2);
     line(supSubLabelX, y + r1H + r2H + r3H, supSubLabelX, y + metaH, 2);
     line(supSubValX, y + r1H + r2H + r3H, supSubValX, y + metaH, 2);
 
-    const STAMP_INK = '#131c31';
     const supplier = getCurrentSupplier();
 
     // Row 1: 등록번호
@@ -847,7 +880,7 @@
     drawTextFit('번 호', rightX + supLabelW / 2, y + r1H * 0.70, supLabelW - 16, 29, '700');
     drawTextFit(supplier.regNo, supValX + (rightW - supLabelW) / 2, y + r1H / 2, rightW - supLabelW - 30, 48, '800', 'center', STAMP_INK);
 
-    // Row 2: 상호 / 성명 (도장 없이 이름만 깔끔하게 표시)
+    // Row 2: 상호 / 성명
     const r2Y = y + r1H;
     drawTextFit('상 호', rightX + supLabelW / 2, r2Y + r2H / 2, supLabelW - 16, 32, '700');
     drawTextFit(supplier.companyName, supValX + supMidValW / 2, r2Y + r2H / 2, supMidValW - 16, 40, '800', 'center', STAMP_INK);
@@ -876,17 +909,16 @@
     // -----------------------------------------
     // 3. 합계 금액 바
     // -----------------------------------------
-    const totalBarH = 112;
-    const totalLabelW = 132;
+    const totalLabelW = 130;
     drawTextFit('합계', X0 + totalLabelW / 2, y + totalBarH * 0.34, totalLabelW - 10, 36, '800');
     drawTextFit('금액', X0 + totalLabelW / 2, y + totalBarH * 0.70, totalLabelW - 10, 36, '800');
 
     const wonAnchorX = X0 + contentW * 0.59;
     const barMidY = y + totalBarH / 2;
-    drawTextFit(totals.totalKoreanStr, wonAnchorX - 18, barMidY, wonAnchorX - (X0 + totalLabelW) - 34, 40, '700', 'right');
-    drawTextFit('원정( ₩', wonAnchorX, barMidY, 170, 42, '800', 'left');
-    drawTextFit(totals.totalNumberStr, X1 - 56, barMidY, X1 - (wonAnchorX + 150) - 56, 44, '800', 'right');
-    drawTextFit(')', X1 - 24, barMidY, 30, 44, '700', 'right');
+    drawTextFit(totals.totalKoreanStr, wonAnchorX - 18, barMidY, wonAnchorX - (X0 + totalLabelW) - 34, 40, '700', 'right', ENTRY_INK);
+    drawTextFit('원정( ₩', wonAnchorX, barMidY, 170, 42, '800', 'left', FORM_INK);
+    drawTextFit(totals.totalNumberStr, X1 - 56, barMidY, X1 - (wonAnchorX + 150) - 56, 44, '800', 'right', ENTRY_INK);
+    drawTextFit(')', X1 - 24, barMidY, 30, 44, '700', 'right', FORM_INK);
 
     y += totalBarH;
     line(X0, y, X1, y, 4.4);
@@ -894,7 +926,7 @@
     // -----------------------------------------
     // 4. 품목 내역 테이블 (7열 × 14행 + 계)
     // -----------------------------------------
-    const colRatios = [0.082, 0.298, 0.112, 0.098, 0.115, 0.175, 0.12];
+    const colRatios = [0.086, 0.294, 0.11, 0.098, 0.117, 0.175, 0.12];
     const colXs = [X0];
     let accX = X0;
     for (let i = 0; i < colRatios.length; i++) {
@@ -902,15 +934,12 @@
       colXs.push(accX);
     }
 
-    const thH = 74;
-    const rowH = 74;
-    const subH = 78;
     const tableStartY = y;
 
     const headers = ['월일', '품       목', '규 격', '수 량', '단 가', '공급가액', '세 액'];
     for (let c = 0; c < headers.length; c++) {
       const cx = (colXs[c] + colXs[c + 1]) / 2;
-      drawTextFit(headers[c], cx, y + thH / 2, colXs[c + 1] - colXs[c] - 12, 33, '700');
+      drawTextFit(headers[c], cx, y + thH / 2, colXs[c + 1] - colXs[c] - 12, 33, '700', 'center', FORM_INK);
     }
 
     y += thH;
@@ -920,29 +949,20 @@
       const rowData = state.rows[r];
       const ryMid = y + rowH / 2;
 
-      // 월일 (예: 12/16 가운데 정렬)
       if (rowData.md) {
-        drawTextFit(rowData.md, (colXs[0] + colXs[1]) / 2, ryMid, colXs[1] - colXs[0] - 14, 30, '500', 'center');
+        drawTextFit(rowData.md, (colXs[0] + colXs[1]) / 2, ryMid, colXs[1] - colXs[0] - 14, 30, '500', 'center', ENTRY_INK);
       }
-
-      // 품목 (좌측 정렬)
-      drawTextFit(rowData.item, colXs[1] + 16, ryMid, colXs[2] - colXs[1] - 30, 31, '500', 'left');
-      // 규격 (가운데 정렬)
-      drawTextFit(rowData.spec, (colXs[2] + colXs[3]) / 2, ryMid, colXs[3] - colXs[2] - 16, 30, '500', 'center');
-      // 수량 (우측 정렬)
-      drawTextFit(rowData.qty, colXs[4] - 14, ryMid, colXs[4] - colXs[3] - 24, 30, '500', 'right');
-      // 단가 (우측 정렬)
-      drawTextFit(rowData.unitPrice, colXs[5] - 14, ryMid, colXs[5] - colXs[4] - 24, 30, '500', 'right');
-      // 공급가액 (우측 정렬)
-      drawTextFit(rowData.supply, colXs[6] - 14, ryMid, colXs[6] - colXs[5] - 24, 31, '600', 'right');
-      // 세액 (우측 정렬)
-      drawTextFit(rowData.tax, colXs[7] - 14, ryMid, colXs[7] - colXs[6] - 24, 30, '500', 'right');
+      drawTextFit(rowData.item, colXs[1] + 16, ryMid, colXs[2] - colXs[1] - 30, 31, '500', 'left', ENTRY_INK);
+      drawTextFit(rowData.spec, (colXs[2] + colXs[3]) / 2, ryMid, colXs[3] - colXs[2] - 16, 30, '500', 'center', ENTRY_INK);
+      drawTextFit(rowData.qty, colXs[4] - 14, ryMid, colXs[4] - colXs[3] - 24, 30, '500', 'right', ENTRY_INK);
+      drawTextFit(rowData.unitPrice, colXs[5] - 14, ryMid, colXs[5] - colXs[4] - 24, 30, '500', 'right', ENTRY_INK);
+      drawTextFit(rowData.supply, colXs[6] - 14, ryMid, colXs[6] - colXs[5] - 24, 31, '600', 'right', ENTRY_INK);
+      drawTextFit(rowData.tax, colXs[7] - 14, ryMid, colXs[7] - colXs[6] - 24, 30, '500', 'right', ENTRY_INK);
 
       y += rowH;
       line(X0, y, X1, y, r === ROW_COUNT - 1 ? 3 : 1.8);
     }
 
-    // 테이블 세로선 (열 1~2는 계 행 위까지, 열 3~6은 계 행 끝까지)
     const tableBodyEndY = y;
     const subtotalEndY = y + subH;
     line(colXs[1], tableStartY, colXs[1], tableBodyEndY, 2);
@@ -953,11 +973,11 @@
 
     // 계 행
     const subMidY = y + subH / 2;
-    drawTextFit('계', (colXs[0] + colXs[3]) / 2, subMidY, 120, 36, '800', 'center');
-    drawTextFit(totals.sumQtyStr, colXs[4] - 14, subMidY, colXs[4] - colXs[3] - 24, 31, '700', 'right');
-    drawTextFit(state.sumUnitNote, colXs[5] - 14, subMidY, colXs[5] - colXs[4] - 24, 30, '600', 'right');
-    drawTextFit(totals.sumSupplyStr, colXs[6] - 14, subMidY, colXs[6] - colXs[5] - 24, 32, '700', 'right');
-    drawTextFit(totals.sumTaxStr, colXs[7] - 14, subMidY, colXs[7] - colXs[6] - 24, 31, '700', 'right');
+    drawTextFit('계', (colXs[0] + colXs[3]) / 2, subMidY, 120, 36, '800', 'center', FORM_INK);
+    drawTextFit(totals.sumQtyStr, colXs[4] - 14, subMidY, colXs[4] - colXs[3] - 24, 31, '700', 'right', ENTRY_INK);
+    drawTextFit(state.sumUnitNote, colXs[5] - 14, subMidY, colXs[5] - colXs[4] - 24, 30, '600', 'right', ENTRY_INK);
+    drawTextFit(totals.sumSupplyStr, colXs[6] - 14, subMidY, colXs[6] - colXs[5] - 24, 32, '700', 'right', ENTRY_INK);
+    drawTextFit(totals.sumTaxStr, colXs[7] - 14, subMidY, colXs[7] - colXs[6] - 24, 31, '700', 'right', ENTRY_INK);
 
     y = subtotalEndY;
     line(X0, y, X1, y, 3.2);
@@ -965,10 +985,6 @@
     // -----------------------------------------
     // 5. 하단 정산 영역 (2행)
     // -----------------------------------------
-    const ftH1 = 80;
-    const ftH2 = 82;
-
-    // 1행: 전잔금 | 값 | 합계 | 값
     const f1x1 = X0 + Math.round(contentW * 0.155);
     const f1x2 = f1x1 + Math.round(contentW * 0.325);
     const f1x3 = f1x2 + Math.round(contentW * 0.17);
@@ -978,15 +994,14 @@
     line(f1x3, y, f1x3, y + ftH1, 2);
 
     const ft1MidY = y + ftH1 / 2;
-    drawTextFit('전 잔 금', (X0 + f1x1) / 2, ft1MidY, f1x1 - X0 - 16, 33, '700');
-    drawTextFit(state.prevBalance, f1x2 - 18, ft1MidY, f1x2 - f1x1 - 30, 32, '600', 'right');
-    drawTextFit('합   계', (f1x2 + f1x3) / 2, ft1MidY, f1x3 - f1x2 - 16, 33, '700');
-    drawTextFit(totals.grandTotalStr, X1 - 18, ft1MidY, X1 - f1x3 - 30, 34, '700', 'right');
+    drawTextFit('전 잔 금', (X0 + f1x1) / 2, ft1MidY, f1x1 - X0 - 16, 33, '700', 'center', FORM_INK);
+    drawTextFit(state.prevBalance, f1x2 - 18, ft1MidY, f1x2 - f1x1 - 30, 32, '600', 'right', ENTRY_INK);
+    drawTextFit('합   계', (f1x2 + f1x3) / 2, ft1MidY, f1x3 - f1x2 - 16, 33, '700', 'center', FORM_INK);
+    drawTextFit(totals.grandTotalStr, X1 - 18, ft1MidY, X1 - f1x3 - 30, 34, '700', 'right', ENTRY_INK);
 
     y += ftH1;
     line(X0, y, X1, y, 2.8);
 
-    // 2행: 입금 | 값 | 잔금 | 값 | 인수자 | 값(인)
     const f2x1 = X0 + Math.round(contentW * 0.105);
     const f2x2 = f2x1 + Math.round(contentW * 0.23);
     const f2x3 = f2x2 + Math.round(contentW * 0.105);
@@ -996,28 +1011,28 @@
     [f2x1, f2x2, f2x3, f2x4, f2x5].forEach((fx) => line(fx, y, fx, y + ftH2, 2));
 
     const ft2MidY = y + ftH2 / 2;
-    drawTextFit('입 금', (X0 + f2x1) / 2, ft2MidY, f2x1 - X0 - 12, 33, '700');
-    drawTextFit(state.paid, f2x2 - 16, ft2MidY, f2x2 - f2x1 - 28, 32, '600', 'right');
-    drawTextFit('잔 금', (f2x2 + f2x3) / 2, ft2MidY, f2x3 - f2x2 - 12, 33, '700');
-    drawTextFit(totals.remainingStr, f2x4 - 16, ft2MidY, f2x4 - f2x3 - 28, 32, '700', 'right');
-    drawTextFit('인수자', (f2x4 + f2x5) / 2, ft2MidY, f2x5 - f2x4 - 10, 32, '700');
-    drawTextFit(state.receiver, f2x5 + (X1 - f2x5 - 66) / 2, ft2MidY, X1 - f2x5 - 76, 32, '600', 'center');
+    drawTextFit('입 금', (X0 + f2x1) / 2, ft2MidY, f2x1 - X0 - 12, 33, '700', 'center', FORM_INK);
+    drawTextFit(state.paid, f2x2 - 16, ft2MidY, f2x2 - f2x1 - 28, 32, '600', 'right', ENTRY_INK);
+    drawTextFit('잔 금', (f2x2 + f2x3) / 2, ft2MidY, f2x3 - f2x2 - 12, 33, '700', 'center', FORM_INK);
+    drawTextFit(totals.remainingStr, f2x4 - 16, ft2MidY, f2x4 - f2x3 - 28, 32, '700', 'right', ENTRY_INK);
+    drawTextFit('인수자', (f2x4 + f2x5) / 2, ft2MidY, f2x5 - f2x4 - 10, 32, '700', 'center', FORM_INK);
+    drawTextFit(state.receiver, f2x5 + (X1 - f2x5 - 66) / 2, ft2MidY, X1 - f2x5 - 76, 32, '600', 'center', ENTRY_INK);
 
     // 인수자 (인)
     const recSealX = X1 - 36;
     ctx.beginPath();
     ctx.arc(recSealX, ft2MidY, 21, 0, Math.PI * 2);
-    ctx.strokeStyle = '#222222';
+    ctx.strokeStyle = FORM_INK;
     ctx.lineWidth = 2.2;
     ctx.stroke();
-    drawTextFit('인', recSealX, ft2MidY + 1, 30, 23, '700', 'center', '#222222');
+    drawTextFit('인', recSealX, ft2MidY + 1, 30, 23, '700', 'center', FORM_INK);
 
     const bottomY = y + ftH2;
 
-    // 전체 외곽 굵은 테두리
-    ctx.strokeStyle = '#111111';
+    // 전체 외곽 굵은 테두리 (상·하·좌·우 여백 모두 정확히 72px)
+    ctx.strokeStyle = FORM_INK;
     ctx.lineWidth = 4.2;
-    ctx.strokeRect(X0, M_T, contentW, bottomY - M_T);
+    ctx.strokeRect(X0, MARGIN, contentW, bottomY - MARGIN);
 
     return canvas;
   }
@@ -1029,7 +1044,7 @@
     const dd = state.day ? state.day.padStart(2, '0') : '';
     const datePart = yy && mm && dd ? `${yy}${mm}${dd}` : '날짜미지정';
     const recClean = (state.recipient || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_');
-    return `선진종합중기_${supplier.ceoName}_거래명세표_${datePart}${recClean ? '_' + recClean : ''}.png`;
+    return `선진종합중기_${supplier.ceoName}_${state.copyType}_${datePart}${recClean ? '_' + recClean : ''}.png`;
   }
 
   async function generateStatementImage() {
@@ -1059,7 +1074,6 @@
       const { blob, dataUrl, fileName } = await generateStatementImage();
       el.generatedPreviewImg.src = dataUrl;
 
-      // 모바일 Web Share API 파일 공유 지원 여부 확인
       let canNativeShare = false;
       if (blob && navigator.share && navigator.canShare) {
         try {
@@ -1075,25 +1089,6 @@
     } catch (err) {
       console.error(err);
       showToast('이미지 생성 중 오류가 발생했습니다.');
-    }
-  }
-
-  async function copyStatementImageToClipboard() {
-    showToast('명세표 이미지를 복사하는 중입니다...');
-    try {
-      const { blob } = await generateStatementImage();
-      if (blob && navigator.clipboard && typeof window.ClipboardItem !== 'undefined') {
-        await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
-        showToast('명세표 이미지가 복사되었습니다! 카톡이나 문서에 붙여넣기 하세요.');
-        return;
-      }
-      // 모바일 일부 브라우저(클립보드 이미지 미지원)에서는 미리보기 저장 창으로 안내
-      await openGallerySaveModal();
-      showToast('이 브라우저에서는 아래 [공유] 또는 그림을 꾹 눌러 복사·저장하세요.');
-    } catch (err) {
-      console.warn('Clipboard copy fallback:', err);
-      await openGallerySaveModal();
-      showToast('아래 버튼이나 그림을 꾹 눌러 저장·공유해 주세요.');
     }
   }
 
@@ -1124,7 +1119,6 @@
       switchView('paper');
     }
 
-    // 인쇄 직전 모바일 축소 해제
     const prevTransform = el.paperScaler.style.transform;
     const prevHeight = el.paperScaler.style.height;
     el.paperScaler.style.transform = '';
@@ -1143,58 +1137,7 @@
 
     window.addEventListener('afterprint', restore);
     window.print();
-    // 일부 브라우저에서 afterprint 미발생 대비
     setTimeout(restore, 1000);
-  }
-
-  /* =========================================================
-     보관함 저장 / 불러오기 / 삭제
-     ========================================================= */
-  function saveCurrentToHistory() {
-    const totals = computeTotals();
-    const supplier = getCurrentSupplier();
-    const list = loadHistory();
-    const record = {
-      id: Date.now(),
-      savedAt: new Date().toLocaleString('ko-KR', {
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      title: state.recipient.trim() || '거래처 미입력',
-      dateLabel: `[${supplier.ceoName}] 20${state.year || '__'}.${state.month || '__'}.${state.day || '__'}`,
-      totalLabel: totals.totalNumberStr ? `₩ ${totals.totalNumberStr}` : '금액 없음',
-      snapshot: JSON.parse(JSON.stringify(state)),
-    };
-    list.unshift(record);
-    if (list.length > 40) list.length = 40;
-    saveHistory(list);
-    showToast(`"${record.title}" 명세표를 보관함에 저장했습니다.`);
-  }
-
-  function renderHistoryList() {
-    const list = loadHistory();
-    if (list.length === 0) {
-      el.historyList.innerHTML = '<div class="history-empty">아직 보관된 거래명세표가 없습니다.<br />상단의 <b>[💾 기록 보관]</b> 버튼을 눌러 저장해 두세요.</div>';
-      return;
-    }
-
-    el.historyList.innerHTML = list
-      .map(
-        (item) => `
-      <div class="history-item">
-        <div class="history-meta">
-          <div class="history-title">${escapeAttr(item.title)} 귀하</div>
-          <div class="history-sub">${escapeAttr(item.dateLabel)} · ${escapeAttr(item.totalLabel)} (저장: ${escapeAttr(item.savedAt)})</div>
-        </div>
-        <div class="history-btns">
-          <button type="button" class="btn btn-secondary btn-sm" data-load-history="${item.id}">불러오기</button>
-          <button type="button" class="btn btn-danger-ghost btn-sm" data-delete-history="${item.id}">삭제</button>
-        </div>
-      </div>`
-      )
-      .join('');
   }
 
   /* =========================================================
@@ -1235,10 +1178,9 @@
      이벤트 바인딩
      ========================================================= */
   function bindEvents() {
-    // 주요 실행 버튼
-    el.btnSaveImage.addEventListener('click', openGallerySaveModal);
-    el.btnCopyImage.addEventListener('click', copyStatementImageToClipboard);
-    el.btnPrint.addEventListener('click', printStatement);
+    // 주요 실행 버튼 (갤러리 저장 / 인쇄하기)
+    el.saveImageBtns.forEach((btn) => btn.addEventListener('click', openGallerySaveModal));
+    el.printBtns.forEach((btn) => btn.addEventListener('click', printStatement));
 
     // 모달 버튼
     el.btnModalDownload.addEventListener('click', () => {
@@ -1247,7 +1189,6 @@
       showToast('사진 파일이 다운로드되었습니다! 갤러리를 확인해 보세요.');
     });
     el.btnModalShare.addEventListener('click', shareGeneratedImage);
-    el.btnModalCopy.addEventListener('click', copyStatementImageToClipboard);
 
     // 모달 닫기
     document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -1257,53 +1198,13 @@
       });
     });
 
-    [el.imageModal, el.historyModal].forEach((backdrop) => {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) backdrop.classList.add('hidden');
-      });
+    el.imageModal.addEventListener('click', (e) => {
+      if (e.target === el.imageModal) el.imageModal.classList.add('hidden');
     });
 
-    // 보관함
-    el.btnSaveRecord.addEventListener('click', saveCurrentToHistory);
-    el.btnOpenHistory.addEventListener('click', () => {
-      renderHistoryList();
-      el.historyModal.classList.remove('hidden');
-    });
-
-    el.historyList.addEventListener('click', (e) => {
-      const loadBtn = e.target.closest('[data-load-history]');
-      if (loadBtn) {
-        const id = Number(loadBtn.dataset.loadHistory);
-        const found = loadHistory().find((x) => x.id === id);
-        if (found && found.snapshot) {
-          state = {
-            ...createInitialState(),
-            ...found.snapshot,
-            rows: Array.from({ length: ROW_COUNT }, (_, i) => normalizeRow(found.snapshot.rows[i])),
-          };
-          easyVisibleRows = getActiveEasyRowCount();
-          saveDraft();
-          syncPaperView(false);
-          if (currentView === 'easy') renderEasyEditor();
-          el.historyModal.classList.add('hidden');
-          showToast(`"${found.title}" 명세표를 불러왔습니다.`);
-        }
-        return;
-      }
-
-      const delBtn = e.target.closest('[data-delete-history]');
-      if (delBtn) {
-        const id = Number(delBtn.dataset.deleteHistory);
-        const next = loadHistory().filter((x) => x.id !== id);
-        saveHistory(next);
-        renderHistoryList();
-        showToast('보관 기록을 삭제했습니다.');
-      }
-    });
-
-    // 새로 쓰기
+    // 초기화
     el.btnReset.addEventListener('click', () => {
-      const ok = window.confirm('입력한 내용을 모두 비우고 새 거래명세표를 작성할까요?\n(선택한 사업자 고정 정보는 그대로 유지됩니다)');
+      const ok = window.confirm('입력한 내용을 모두 비우고 새 거래명세표를 작성할까요?\n(선택한 사업자·용도 설정은 그대로 유지됩니다)');
       if (!ok) return;
       const keepSupplier = state.supplierId;
       const keepCopyType = state.copyType;
@@ -1328,11 +1229,20 @@
     el.btnSupplierOh.addEventListener('click', () => selectSupplier('oh'));
     el.btnSupplierHeo.addEventListener('click', () => selectSupplier('heo'));
 
-    el.selectCopyType.addEventListener('change', () => {
-      state.copyType = el.selectCopyType.value;
+    // 용도 선택 (공급받는자용: 검정 / 공급자용: 적색)
+    const selectCopyType = (copyType) => {
+      if (state.copyType === copyType) return;
+      state.copyType = copyType;
       saveDraft();
       syncPaperView(false);
-    });
+      showToast(
+        copyType === '공급자용'
+          ? '공급자용(적색 양식)으로 변경했습니다.'
+          : '공급받는자용(검정 양식)으로 변경했습니다.'
+      );
+    };
+    el.btnCopyReceiver.addEventListener('click', () => selectCopyType('공급받는자용'));
+    el.btnCopySupplier.addEventListener('click', () => selectCopyType('공급자용'));
 
     // 화면 전환
     el.tabPaper.addEventListener('click', () => switchView('paper'));
@@ -1349,7 +1259,7 @@
     });
     window.addEventListener('resize', updateMobilePaperScale);
 
-    // 상단 기본 필드 이벤트 (명세표 직접 수정)
+    // 상단 기본 필드 이벤트
     const bindSimple = (input, key) => {
       input.addEventListener('input', () => {
         state[key] = input.value;
@@ -1361,9 +1271,15 @@
     bindSimple(el.fieldYear, 'year');
     bindSimple(el.fieldMonth, 'month');
     bindSimple(el.fieldDay, 'day');
-    bindSimple(el.fieldRecipient, 'recipient');
     bindSimple(el.fieldSumUnit, 'sumUnitNote');
     bindSimple(el.fieldReceiver, 'receiver');
+
+    // 거래처명 (긴 이름 자동 줄바꿈 & 글자 크기 조절)
+    el.fieldRecipient.addEventListener('input', () => {
+      state.recipient = el.fieldRecipient.value;
+      adjustRecipientDisplay();
+      saveDraft();
+    });
 
     // 합계금액 수동 수정 허용
     el.fieldTotalKorean.addEventListener('input', () => {
@@ -1471,7 +1387,7 @@
       }
     });
 
-    // 품목 테이블 입력 & 위/아래 화살표 이동
+    // 품목 테이블 입력 & 화살표 이동
     el.itemsTbody.addEventListener('input', (e) => {
       const input = e.target.closest('input[data-row]');
       if (!input) return;
@@ -1624,7 +1540,6 @@
     buildItemsTable();
     bindEvents();
     syncPaperView(false);
-    updateHistoryBadge();
     updateMobilePaperScale();
   }
 
