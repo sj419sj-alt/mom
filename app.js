@@ -58,6 +58,17 @@
     return merged;
   }
 
+  function formatMdLive(str) {
+    const raw = String(str || '');
+    if (/^\d{4}$/.test(raw)) {
+      return `${raw.slice(0, 2)}/${raw.slice(2)}`;
+    }
+    if (/^\d{1,2}[.\-\s]\d{0,2}$/.test(raw)) {
+      return raw.replace(/[.\-\s]/, '/');
+    }
+    return raw;
+  }
+
   function formatMdInput(str) {
     const trimmed = String(str || '').trim();
     if (!trimmed) return '';
@@ -107,6 +118,7 @@
   let state = loadDraft() || createInitialState();
   let currentView = 'paper'; // 'paper' | 'easy'
   let mobileFitMode = true;
+  let currentZoomScale = null; // null이면 자동 맞춤(fit) 또는 크게 보기(1.0)
   let lastGeneratedBlob = null;
   let lastGeneratedDataUrl = '';
   let lastGeneratedFileName = '선진종합중기_거래명세표.png';
@@ -415,7 +427,15 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.rows)) return null;
       const base = createInitialState();
-      const merged = { ...base, ...parsed };
+      const today = getTodayParts();
+      const merged = {
+        ...base,
+        ...parsed,
+        // 사이트에 들어올 때마다 날짜는 항상 오늘 날짜로 표시
+        year: today.year,
+        month: today.month,
+        day: today.day,
+      };
       merged.rows = Array.from({ length: ROW_COUNT }, (_, i) => normalizeRow(parsed.rows[i]));
       return merged;
     } catch (_) {
@@ -618,11 +638,17 @@
   /* =========================================================
      행 데이터 수정 공통 핸들러
      ========================================================= */
-  function handleRowFieldChange(rowIndex, field, rawValue, isFromEasy = false) {
+  function handleRowFieldChange(rowIndex, field, rawValue, isFromEasy = false, sourceInput = null) {
     const row = state.rows[rowIndex];
     if (!row) return;
 
-    if (field === 'supply') {
+    if (field === 'md') {
+      const liveVal = formatMdLive(rawValue);
+      row.md = liveVal;
+      if (sourceInput && sourceInput.value !== liveVal) {
+        sourceInput.value = liveVal;
+      }
+    } else if (field === 'supply') {
       row.supply = rawValue;
       row.manualSupply = rawValue.trim() !== '';
     } else if (field === 'qty' || field === 'unitPrice') {
@@ -676,26 +702,97 @@
   }
 
   /* =========================================================
-     모바일 용지 스케일링 (한눈에 보기 <-> 크게 보기)
+     모바일 용지 스케일링 & 두 손가락 핀치 줌 (인/아웃 모두 지원)
      ========================================================= */
-  function updateMobilePaperScale() {
+  function getFitScale() {
     const stageWidth = el.paperView.clientWidth;
+    if (window.innerWidth > 820 || stageWidth >= PAPER_BASE_WIDTH) {
+      return 1;
+    }
+    return Math.max(0.4, (stageWidth - 2) / PAPER_BASE_WIDTH);
+  }
 
-    if (window.innerWidth > 820 || !mobileFitMode || stageWidth >= PAPER_BASE_WIDTH) {
+  function applyPaperScale(scale) {
+    const fitScale = getFitScale();
+    const sheetHeight = el.statementSheet.offsetHeight;
+
+    if (window.innerWidth > 820) {
       el.paperScaler.style.transform = '';
+      el.paperScaler.style.width = '';
       el.paperScaler.style.height = '';
       el.paperView.style.overflowX = 'auto';
-      el.btnToggleFit.textContent = '한눈에 보기';
+      currentZoomScale = null;
       return;
     }
 
-    const scale = Math.max(0.4, (stageWidth - 2) / PAPER_BASE_WIDTH);
-    el.paperScaler.style.transform = `scale(${scale})`;
-    const sheetHeight = el.statementSheet.offsetHeight;
-    el.paperScaler.style.height = `${Math.ceil(sheetHeight * scale)}px`;
-    el.paperView.style.overflowX = 'hidden';
-    el.paperView.scrollLeft = 0;
-    el.btnToggleFit.textContent = '크게 보기';
+    const clamped = Math.min(1.6, Math.max(fitScale, scale));
+    currentZoomScale = clamped;
+    const isAtFit = clamped <= fitScale + 0.015;
+    mobileFitMode = isAtFit;
+
+    el.paperScaler.style.transform = Math.abs(clamped - 1) < 0.005 ? '' : `scale(${clamped})`;
+    el.paperScaler.style.width = `${Math.ceil(PAPER_BASE_WIDTH * clamped)}px`;
+    el.paperScaler.style.height = `${Math.ceil(sheetHeight * clamped)}px`;
+    el.paperView.style.overflowX = isAtFit ? 'hidden' : 'auto';
+    if (isAtFit) {
+      el.paperView.scrollLeft = 0;
+    }
+    el.btnToggleFit.textContent = isAtFit ? '크게 보기' : '한눈에 보기';
+  }
+
+  function updateMobilePaperScale() {
+    const fitScale = getFitScale();
+    if (window.innerWidth > 820) {
+      applyPaperScale(1);
+      return;
+    }
+    if (mobileFitMode) {
+      applyPaperScale(fitScale);
+    } else {
+      applyPaperScale(currentZoomScale && currentZoomScale > fitScale + 0.015 ? currentZoomScale : 1);
+    }
+  }
+
+  function setupPinchZoom() {
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let isPinching = false;
+
+    const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    el.paperView.addEventListener(
+      'touchstart',
+      (e) => {
+        if (window.innerWidth > 820) return;
+        if (e.touches.length === 2) {
+          isPinching = true;
+          pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+          pinchStartScale = currentZoomScale || (mobileFitMode ? getFitScale() : 1);
+        }
+      },
+      { passive: true }
+    );
+
+    el.paperView.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!isPinching || e.touches.length !== 2 || pinchStartDist <= 0) return;
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const nextScale = pinchStartScale * (dist / pinchStartDist);
+        applyPaperScale(nextScale);
+      },
+      { passive: false }
+    );
+
+    const endPinch = (e) => {
+      if (e.touches.length < 2) {
+        isPinching = false;
+        pinchStartDist = 0;
+      }
+    };
+    el.paperView.addEventListener('touchend', endPinch, { passive: true });
+    el.paperView.addEventListener('touchcancel', endPinch, { passive: true });
   }
 
   /* =========================================================
@@ -742,11 +839,19 @@
     const FONT_SANS = '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
     const isSupplierCopy = state.copyType === '공급자용';
     const FORM_INK = isSupplierCopy ? '#b91c1c' : '#111111';
-    const STAMP_INK = isSupplierCopy ? '#881313' : '#131c31';
+    const STAMP_INK = '#1d4ed8';
     const ENTRY_INK = '#111111';
 
     const X0 = MARGIN;
     const X1 = MARGIN + contentW;
+
+    const colRatios = [0.086, 0.294, 0.11, 0.098, 0.117, 0.175, 0.12];
+    const colXs = [X0];
+    let accX = X0;
+    for (let i = 0; i < colRatios.length; i++) {
+      accX = i === colRatios.length - 1 ? X1 : Math.round(accX + contentW * colRatios[i]);
+      colXs.push(accX);
+    }
 
     const line = (x1, y1, x2, y2, width = 2, color = FORM_INK) => {
       ctx.beginPath();
@@ -776,13 +881,11 @@
       const text = String(rawText || '').trim();
       if (!text) return;
 
-      // 사용자가 직접 줄바꿈한 경우 존중
       let lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
       if (lines.length === 1) {
         ctx.font = `700 44px ${FONT_SANS}`;
         if (ctx.measureText(text).width > maxW && text.length >= 8) {
           const mid = Math.ceil(text.length / 2);
-          // 공백 기준으로 나누되, 공백이 없으면 절반 지점에서 깔끔하게 분할
           const spaceIdx = text.lastIndexOf(' ', mid + 2);
           if (spaceIdx > 2 && spaceIdx < text.length - 1) {
             lines = [text.slice(0, spaceIdx).trim(), text.slice(spaceIdx + 1).trim()];
@@ -829,9 +932,9 @@
     line(X0, y, X1, y, 3.6);
 
     // -----------------------------------------
-    // 2. 상단 정보 (좌: 날짜/귀하, 우: 공급자 고정)
+    // 2. 상단 정보 (좌: 날짜/귀하 47%, 우: 공급자 고정 53% 파란 글씨)
     // -----------------------------------------
-    const leftW = Math.round(contentW * 0.42);
+    const leftW = Math.round(contentW * 0.47);
     const rightX = X0 + leftW;
     const rightW = contentW - leftW;
 
@@ -846,7 +949,7 @@
     const da = state.day ? state.day : '  ';
     drawTextFit(`20 ${yr} 년   ${mo} 월   ${da} 일`, X0 + leftW / 2, dateMidY, leftW - 32, 34, '700', 'center', ENTRY_INK);
 
-    // 귀하 (긴 거래처명 2줄 지원)
+    // 귀하 (넓어진 영역 + 긴 거래처명 2줄 지원)
     const recMidY = y + r1H + (r2H + r3H) / 2;
     drawTextFit('귀하', rightX - 30, recMidY, 120, 50, '800', 'right', FORM_INK);
     drawRecipientText(state.recipient, X0 + (leftW - 140) / 2, recMidY, leftW - 166);
@@ -854,10 +957,10 @@
     // 아래와 같이 계산합니다
     drawTextFit('아래와 같이 계산합니다.', X0 + leftW / 2, y + r1H + r2H + r3H + r4H / 2, leftW - 30, 35, '700', 'center', FORM_INK);
 
-    // 우측 공급자 고정 블록
-    const supLabelW = 152;
-    const supSubLabelW = 58;
-    const supSubValW = 266;
+    // 우측 공급자 고정 블록 (53%)
+    const supLabelW = 132;
+    const supSubLabelW = 54;
+    const supSubValW = 244;
     const supMidValW = rightW - supLabelW - supSubLabelW - supSubValW;
     const supValX = rightX + supLabelW;
     const supSubLabelX = supValX + supMidValW;
@@ -876,46 +979,47 @@
     const supplier = getCurrentSupplier();
 
     // Row 1: 등록번호
-    drawTextFit('등 록', rightX + supLabelW / 2, y + r1H * 0.33, supLabelW - 16, 29, '700');
-    drawTextFit('번 호', rightX + supLabelW / 2, y + r1H * 0.70, supLabelW - 16, 29, '700');
-    drawTextFit(supplier.regNo, supValX + (rightW - supLabelW) / 2, y + r1H / 2, rightW - supLabelW - 30, 48, '800', 'center', STAMP_INK);
+    drawTextFit('등 록', rightX + supLabelW / 2, y + r1H * 0.33, supLabelW - 14, 28, '700');
+    drawTextFit('번 호', rightX + supLabelW / 2, y + r1H * 0.70, supLabelW - 14, 28, '700');
+    drawTextFit(supplier.regNo, supValX + (rightW - supLabelW) / 2, y + r1H / 2, rightW - supLabelW - 26, 44, '800', 'center', STAMP_INK);
 
     // Row 2: 상호 / 성명
     const r2Y = y + r1H;
-    drawTextFit('상 호', rightX + supLabelW / 2, r2Y + r2H / 2, supLabelW - 16, 32, '700');
-    drawTextFit(supplier.companyName, supValX + supMidValW / 2, r2Y + r2H / 2, supMidValW - 16, 40, '800', 'center', STAMP_INK);
-    drawTextFit('성', supSubLabelX + supSubLabelW / 2, r2Y + r2H * 0.33, supSubLabelW - 8, 27, '700');
-    drawTextFit('명', supSubLabelX + supSubLabelW / 2, r2Y + r2H * 0.70, supSubLabelW - 8, 27, '700');
-    drawTextFit(supplier.ceoName, supSubValX + supSubValW / 2, r2Y + r2H / 2, supSubValW - 24, 38, '800', 'center', STAMP_INK);
+    drawTextFit('상 호', rightX + supLabelW / 2, r2Y + r2H / 2, supLabelW - 14, 30, '700');
+    drawTextFit(supplier.companyName, supValX + supMidValW / 2, r2Y + r2H / 2, supMidValW - 14, 37, '800', 'center', STAMP_INK);
+    drawTextFit('성', supSubLabelX + supSubLabelW / 2, r2Y + r2H * 0.33, supSubLabelW - 8, 26, '700');
+    drawTextFit('명', supSubLabelX + supSubLabelW / 2, r2Y + r2H * 0.70, supSubLabelW - 8, 26, '700');
+    drawTextFit(supplier.ceoName, supSubValX + supSubValW / 2, r2Y + r2H / 2, supSubValW - 20, 36, '800', 'center', STAMP_INK);
 
     // Row 3: 사업장 소재지
     const r3Y = r2Y + r2H;
-    drawTextFit('사업장', rightX + supLabelW / 2, r3Y + r3H * 0.35, supLabelW - 14, 29, '700');
-    drawTextFit('소재지', rightX + supLabelW / 2, r3Y + r3H * 0.69, supLabelW - 14, 29, '700');
-    drawTextFit(supplier.addressLine1, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.35, rightW - supLabelW - 24, 33, '800', 'center', STAMP_INK);
-    drawTextFit(supplier.addressLine2, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.69, rightW - supLabelW - 24, 33, '800', 'center', STAMP_INK);
+    drawTextFit('사업장', rightX + supLabelW / 2, r3Y + r3H * 0.35, supLabelW - 12, 27, '700');
+    drawTextFit('소재지', rightX + supLabelW / 2, r3Y + r3H * 0.69, supLabelW - 12, 27, '700');
+    drawTextFit(supplier.addressLine1, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.35, rightW - supLabelW - 20, 31, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.addressLine2, supValX + (rightW - supLabelW) / 2, r3Y + r3H * 0.69, rightW - supLabelW - 20, 31, '800', 'center', STAMP_INK);
 
     // Row 4: 업태 / 종목
     const r4Y = r3Y + r3H;
-    drawTextFit('업 태', rightX + supLabelW / 2, r4Y + r4H / 2, supLabelW - 16, 32, '700');
-    drawTextFit(supplier.bizType, supValX + supMidValW / 2, r4Y + r4H / 2, supMidValW - 16, 35, '800', 'center', STAMP_INK);
-    drawTextFit('종', supSubLabelX + supSubLabelW / 2, r4Y + r4H * 0.33, supSubLabelW - 8, 27, '700');
-    drawTextFit('목', supSubLabelX + supSubLabelW / 2, r4Y + r4H * 0.70, supSubLabelW - 8, 27, '700');
-    drawTextFit(supplier.bizItem, supSubValX + supSubValW / 2, r4Y + r4H / 2, supSubValW - 12, 31, '800', 'center', STAMP_INK);
+    drawTextFit('업 태', rightX + supLabelW / 2, r4Y + r4H / 2, supLabelW - 14, 30, '700');
+    drawTextFit(supplier.bizType, supValX + supMidValW / 2, r4Y + r4H / 2, supMidValW - 14, 32, '800', 'center', STAMP_INK);
+    drawTextFit('종', supSubLabelX + supSubLabelW / 2, r4Y + r4H * 0.33, supSubLabelW - 8, 26, '700');
+    drawTextFit('목', supSubLabelX + supSubLabelW / 2, r4Y + r4H * 0.70, supSubLabelW - 8, 26, '700');
+    drawTextFit(supplier.bizItem, supSubValX + supSubValW / 2, r4Y + r4H / 2, supSubValW - 12, 29, '800', 'center', STAMP_INK);
 
     y += metaH;
     line(X0, y, X1, y, 4.4);
 
     // -----------------------------------------
-    // 3. 합계 금액 바
+    // 3. 합계 금액 바 (합계금액 옆 세로 구분선 = 월일 열선과 정렬)
     // -----------------------------------------
-    const totalLabelW = 130;
-    drawTextFit('합계', X0 + totalLabelW / 2, y + totalBarH * 0.34, totalLabelW - 10, 36, '800');
-    drawTextFit('금액', X0 + totalLabelW / 2, y + totalBarH * 0.70, totalLabelW - 10, 36, '800');
+    const totalLabelW = colXs[1] - X0;
+    line(colXs[1], y, colXs[1], y + totalBarH, 2);
+    drawTextFit('합계', X0 + totalLabelW / 2, y + totalBarH * 0.34, totalLabelW - 10, 35, '800');
+    drawTextFit('금액', X0 + totalLabelW / 2, y + totalBarH * 0.70, totalLabelW - 10, 35, '800');
 
     const wonAnchorX = X0 + contentW * 0.59;
     const barMidY = y + totalBarH / 2;
-    drawTextFit(totals.totalKoreanStr, wonAnchorX - 18, barMidY, wonAnchorX - (X0 + totalLabelW) - 34, 40, '700', 'right', ENTRY_INK);
+    drawTextFit(totals.totalKoreanStr, wonAnchorX - 18, barMidY, wonAnchorX - colXs[1] - 34, 40, '700', 'right', ENTRY_INK);
     drawTextFit('원정( ₩', wonAnchorX, barMidY, 170, 42, '800', 'left', FORM_INK);
     drawTextFit(totals.totalNumberStr, X1 - 56, barMidY, X1 - (wonAnchorX + 150) - 56, 44, '800', 'right', ENTRY_INK);
     drawTextFit(')', X1 - 24, barMidY, 30, 44, '700', 'right', FORM_INK);
@@ -926,14 +1030,6 @@
     // -----------------------------------------
     // 4. 품목 내역 테이블 (7열 × 14행 + 계)
     // -----------------------------------------
-    const colRatios = [0.086, 0.294, 0.11, 0.098, 0.117, 0.175, 0.12];
-    const colXs = [X0];
-    let accX = X0;
-    for (let i = 0; i < colRatios.length; i++) {
-      accX = i === colRatios.length - 1 ? X1 : Math.round(accX + contentW * colRatios[i]);
-      colXs.push(accX);
-    }
-
     const tableStartY = y;
 
     const headers = ['월일', '품       목', '규 격', '수 량', '단 가', '공급가액', '세 액'];
@@ -983,11 +1079,11 @@
     line(X0, y, X1, y, 3.2);
 
     // -----------------------------------------
-    // 5. 하단 정산 영역 (2행)
+    // 5. 하단 정산 영역 (계 우측선 colXs[3] & 단가|공급가액선 colXs[5] 정확히 일치)
     // -----------------------------------------
     const f1x1 = X0 + Math.round(contentW * 0.155);
-    const f1x2 = f1x1 + Math.round(contentW * 0.325);
-    const f1x3 = f1x2 + Math.round(contentW * 0.17);
+    const f1x2 = colXs[3];
+    const f1x3 = colXs[5];
 
     line(f1x1, y, f1x1, y + ftH1, 2);
     line(f1x2, y, f1x2, y + ftH1, 2);
@@ -1120,12 +1216,15 @@
     }
 
     const prevTransform = el.paperScaler.style.transform;
+    const prevWidth = el.paperScaler.style.width;
     const prevHeight = el.paperScaler.style.height;
     el.paperScaler.style.transform = '';
+    el.paperScaler.style.width = '';
     el.paperScaler.style.height = '';
 
     const restore = () => {
       el.paperScaler.style.transform = prevTransform;
+      el.paperScaler.style.width = prevWidth;
       el.paperScaler.style.height = prevHeight;
       if (wasEasy) {
         switchView('easy');
@@ -1252,12 +1351,16 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    // 모바일 한눈에 보기 / 크게 보기
+    // 모바일 한눈에 보기 / 크게 보기 (핀치 줌과 연동)
     el.btnToggleFit.addEventListener('click', () => {
       mobileFitMode = !mobileFitMode;
+      currentZoomScale = mobileFitMode ? getFitScale() : 1;
       updateMobilePaperScale();
     });
-    window.addEventListener('resize', updateMobilePaperScale);
+    window.addEventListener('resize', () => {
+      if (mobileFitMode) currentZoomScale = null;
+      updateMobilePaperScale();
+    });
 
     // 상단 기본 필드 이벤트
     const bindSimple = (input, key) => {
@@ -1391,7 +1494,7 @@
     el.itemsTbody.addEventListener('input', (e) => {
       const input = e.target.closest('input[data-row]');
       if (!input) return;
-      handleRowFieldChange(Number(input.dataset.row), input.dataset.field, input.value, false);
+      handleRowFieldChange(Number(input.dataset.row), input.dataset.field, input.value, false, input);
     });
 
     el.itemsTbody.addEventListener('blur', (e) => {
@@ -1510,7 +1613,7 @@
     el.easyItemsList.addEventListener('input', (e) => {
       const input = e.target.closest('input[data-easy-row]');
       if (!input) return;
-      handleRowFieldChange(Number(input.dataset.easyRow), input.dataset.field, input.value, true);
+      handleRowFieldChange(Number(input.dataset.easyRow), input.dataset.field, input.value, true, input);
     });
 
     el.easyItemsList.addEventListener('blur', (e) => {
@@ -1539,6 +1642,7 @@
   function init() {
     buildItemsTable();
     bindEvents();
+    setupPinchZoom();
     syncPaperView(false);
     updateMobilePaperScale();
   }
