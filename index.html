@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>선진종합중기 거래명세표</title>
+  <meta name="description" content="선진종합중기 거래명세표 작성, 갤러리 이미지 저장, 클립보드 복사 및 프린터 인쇄 웹앱" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23ffffff'/%3E%3Cline x1='20' y1='22' x2='44' y2='22' stroke='%231d4ed8' stroke-width='3'/%3E%3Cline x1='20' y1='31' x2='44' y2='31' stroke='%2394a3b8' stroke-width='2.5'/%3E%3Cline x1='20' y1='39' x2='44' y2='39' stroke='%2394a3b8' stroke-width='2.5'/%3E%3Ccircle cx='43' cy='43' r='6' fill='none' stroke='%23c82829' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 상단 조작 영역 (인쇄 시 숨김) -->
+  <header class="app-toolbar no-print" role="banner">
+    <div class="toolbar-inner">
+      <div class="toolbar-brand">
+        <h1 class="brand-title">선진종합중기 거래명세표</h1>
+        <p class="brand-subtitle">빈칸을 눌러 바로 수정하고, 갤러리 저장·복사·인쇄를 누르세요</p>
+      </div>
+
+      <!-- 핵심 실행 버튼 -->
+      <div class="primary-actions" role="group" aria-label="주요 기능">
+        <button type="button" id="btn-save-image" class="btn btn-primary">
+          <span class="btn-icon" aria-hidden="true">🖼️</span>
+          <span>갤러리 저장</span>
+        </button>
+        <button type="button" id="btn-copy-image" class="btn btn-secondary">
+          <span class="btn-icon" aria-hidden="true">📋</span>
+          <span>이미지 복사</span>
+        </button>
+        <button type="button" id="btn-print" class="btn btn-accent">
+          <span class="btn-icon" aria-hidden="true">🖨️</span>
+          <span>인쇄하기</span>
+        </button>
+      </div>
+
+      <!-- 보조 설정 및 보관함 -->
+      <div class="secondary-controls">
+        <div class="control-group">
+          <label class="toggle-chip" for="toggle-vat">
+            <input type="checkbox" id="toggle-vat" checked />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-text">부가세 10% 자동</span>
+          </label>
+
+          <label class="toggle-chip" for="toggle-stamp">
+            <input type="checkbox" id="toggle-stamp" checked />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-text">도장 표시</span>
+          </label>
+
+          <label class="select-chip" for="select-copy-type">
+            <span>용도</span>
+            <select id="select-copy-type" aria-label="명세표 용도 선택">
+              <option value="공급받는자용" selected>공급받는자용</option>
+              <option value="공급자용">공급자용</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="control-group">
+          <button type="button" id="btn-save-record" class="btn btn-ghost">
+            <span aria-hidden="true">💾</span> 기록 보관
+          </button>
+          <button type="button" id="btn-open-history" class="btn btn-ghost">
+            <span aria-hidden="true">📂</span> 보관함 <span id="history-count" class="badge">0</span>
+          </button>
+          <button type="button" id="btn-reset" class="btn btn-danger-ghost">
+            <span aria-hidden="true">🗑️</span> 새로 쓰기
+          </button>
+        </div>
+      </div>
+
+      <!-- 화면 모드 전환 (특히 스마트폰에서 편리) -->
+      <div class="view-switcher" role="tablist" aria-label="입력 화면 전환">
+        <button type="button" id="tab-paper" class="view-tab active" role="tab" aria-selected="true">
+          📄 명세표 화면 (직접 수정)
+        </button>
+        <button type="button" id="tab-easy" class="view-tab" role="tab" aria-selected="false">
+          ✏️ 큰 글씨 간편 입력
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- 모바일 배율 안내 바 (좁은 화면에서만 표시, 인쇄 시 숨김) -->
+    <div id="paper-zoom-bar" class="paper-zoom-bar no-print">
+      <span class="zoom-tip">손가락으로 좌우로 밀거나 아래 버튼으로 크기를 조절하세요</span>
+      <button type="button" id="btn-toggle-fit" class="btn-mini">한눈에 보기</button>
+    </div>
+
+    <!-- 1. 실제 거래명세표 양식 화면 (인쇄 대상) -->
+    <section id="paper-view" class="paper-stage" aria-label="거래명세표 양식">
+      <div id="paper-scaler" class="paper-scaler">
+        <article id="statement-sheet" class="statement-sheet">
+          <!-- 최상단: 권 / 호 / 거래명세표 -->
+          <div class="sheet-top">
+            <div class="book-no-group">
+              <div class="book-cell">
+                <input type="text" id="field-volume" class="cell-input align-right" maxlength="6" aria-label="권 번호" placeholder="" />
+                <span class="book-unit">권</span>
+              </div>
+              <div class="book-cell">
+                <input type="text" id="field-issue" class="cell-input align-right" maxlength="6" aria-label="호 번호" placeholder="" />
+                <span class="book-unit">호</span>
+              </div>
+            </div>
+            <div class="sheet-title-wrap">
+              <div class="sheet-title">거 래 명 세 표</div>
+              <div class="sheet-copy-type">(<span id="display-copy-type">공급받는자용</span>)</div>
+            </div>
+          </div>
+
+          <!-- 상단 정보 영역: 좌측(날짜/귀하) + 우측(공급자 고정 정보) -->
+          <div class="sheet-meta">
+            <!-- 좌측: 공급받는자 & 날짜 -->
+            <div class="meta-left">
+              <div class="date-row">
+                <span class="date-prefix">20</span>
+                <input type="text" id="field-year" class="date-input" inputmode="numeric" maxlength="2" aria-label="연도 뒤 두 자리" />
+                <span class="date-label">년</span>
+                <input type="text" id="field-month" class="date-input" inputmode="numeric" maxlength="2" aria-label="월" />
+                <span class="date-label">월</span>
+                <input type="text" id="field-day" class="date-input" inputmode="numeric" maxlength="2" aria-label="일" />
+                <span class="date-label">일</span>
+              </div>
+
+              <div class="recipient-row">
+                <input type="text" id="field-recipient" class="recipient-input" placeholder="거래처명 입력" aria-label="공급받는자 성명 또는 상호" />
+                <span class="recipient-suffix">귀하</span>
+              </div>
+
+              <div class="calc-notice">아래와 같이 계산합니다.</div>
+            </div>
+
+            <!-- 우측: 공급자 고정 정보 (등록번호, 상호, 성명, 사업장 소재지, 업태, 종목) -->
+            <div class="meta-right" aria-label="공급자 고정 정보">
+              <div class="supplier-row row-reg">
+                <div class="sup-label stacked"><span>등 록</span><span>번 호</span></div>
+                <div class="sup-value fixed-stamp reg-number">467-21-01925</div>
+              </div>
+
+              <div class="supplier-row row-company">
+                <div class="sup-label">상 호</div>
+                <div class="sup-value fixed-stamp company-name">선진종합중기</div>
+                <div class="sup-sublabel stacked"><span>성</span><span>명</span></div>
+                <div class="sup-subvalue fixed-stamp ceo-cell">
+                  <span class="ceo-name">오순자</span>
+                  <span class="seal-mark" aria-hidden="true">인</span>
+                  <!-- 붉은 원형 도장 SVG (토글 가능) -->
+                  <svg id="red-stamp-svg" class="red-stamp" viewBox="0 0 100 100" aria-label="대표자 도장">
+                    <circle cx="50" cy="50" r="44" fill="none" stroke="#c82829" stroke-width="4.2" opacity="0.88" />
+                    <circle cx="50" cy="50" r="39.5" fill="none" stroke="#c82829" stroke-width="1" opacity="0.5" />
+                    <g fill="#c82829" opacity="0.88" font-family="'Noto Serif KR', serif" font-weight="900" text-anchor="middle">
+                      <text x="65" y="45" font-size="27">오</text>
+                      <text x="65" y="75" font-size="27">순</text>
+                      <text x="35" y="45" font-size="27">자</text>
+                      <text x="35" y="75" font-size="27">인</text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="supplier-row row-address">
+                <div class="sup-label stacked"><span>사업장</span><span>소재지</span></div>
+                <div class="sup-value fixed-stamp address-text">
+                  <span>부산광역시 동래구 미남로</span>
+                  <span>38번길9(사직동)</span>
+                </div>
+              </div>
+
+              <div class="supplier-row row-type">
+                <div class="sup-label">업 태</div>
+                <div class="sup-value fixed-stamp">건 설 업</div>
+                <div class="sup-sublabel stacked"><span>종</span><span>목</span></div>
+                <div class="sup-subvalue fixed-stamp item-type-text">건설기계대여업</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 합계 금액 바 -->
+          <div class="total-bar">
+            <div class="total-bar-label">
+              <span>합계</span>
+              <span>금액</span>
+            </div>
+            <div class="total-bar-value">
+              <input type="text" id="field-total-korean" class="total-korean-input" placeholder="" aria-label="합계 금액 한글" />
+              <span class="won-text">원정( ₩</span>
+              <input type="text" id="field-total-number" class="total-number-input" inputmode="numeric" placeholder="" aria-label="합계 금액 숫자" />
+              <span class="won-close">)</span>
+            </div>
+          </div>
+
+          <!-- 품목 내역 테이블 (14행) -->
+          <table class="items-table" aria-label="거래 품목 내역">
+            <colgroup>
+              <col class="col-md" />
+              <col class="col-item" />
+              <col class="col-spec" />
+              <col class="col-qty" />
+              <col class="col-price" />
+              <col class="col-supply" />
+              <col class="col-tax" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>월일</th>
+                <th>품 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 목</th>
+                <th>규 격</th>
+                <th>수 량</th>
+                <th>단 가</th>
+                <th>공급가액</th>
+                <th>세 액</th>
+              </tr>
+            </thead>
+            <tbody id="items-tbody">
+              <!-- JS로 14행 자동 생성 -->
+            </tbody>
+            <tfoot>
+              <tr class="subtotal-row">
+                <td colspan="3" class="subtotal-label">계</td>
+                <td><input type="text" id="field-sum-qty" class="cell-input align-right bold-text" readonly aria-label="수량 합계" /></td>
+                <td><input type="text" id="field-sum-unit" class="cell-input align-right" aria-label="단가 비고" /></td>
+                <td><input type="text" id="field-sum-supply" class="cell-input align-right bold-text" inputmode="numeric" aria-label="공급가액 합계" /></td>
+                <td><input type="text" id="field-sum-tax" class="cell-input align-right bold-text" inputmode="numeric" aria-label="세액 합계" /></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <!-- 하단 정산 영역 (전잔금 / 합계 / 입금 / 잔금 / 인수자) -->
+          <div class="sheet-footer">
+            <div class="footer-row footer-row-1">
+              <div class="ft-label ft-prev-label">전 잔 금</div>
+              <div class="ft-value ft-prev-val">
+                <input type="text" id="field-prev-balance" class="cell-input align-right" inputmode="numeric" aria-label="전잔금" />
+              </div>
+              <div class="ft-label ft-grand-label">합 &nbsp;&nbsp; 계</div>
+              <div class="ft-value ft-grand-val">
+                <input type="text" id="field-grand-total" class="cell-input align-right bold-text" inputmode="numeric" aria-label="합계" />
+              </div>
+            </div>
+
+            <div class="footer-row footer-row-2">
+              <div class="ft-label ft-paid-label">입 금</div>
+              <div class="ft-value ft-paid-val">
+                <input type="text" id="field-paid" class="cell-input align-right" inputmode="numeric" aria-label="입금" />
+              </div>
+              <div class="ft-label ft-remain-label">잔 금</div>
+              <div class="ft-value ft-remain-val">
+                <input type="text" id="field-remaining" class="cell-input align-right bold-text" inputmode="numeric" aria-label="잔금" />
+              </div>
+              <div class="ft-label ft-receiver-label">인수자</div>
+              <div class="ft-value ft-receiver-val">
+                <input type="text" id="field-receiver" class="cell-input align-center" aria-label="인수자" />
+                <span class="receiver-seal" aria-hidden="true">인</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2. 큰 글씨 간편 입력 화면 (모바일용, 인쇄 시 숨김) -->
+    <section id="easy-view" class="easy-editor no-print hidden" aria-label="큰 글씨 간편 입력">
+      <div class="easy-card">
+        <h2 class="easy-heading">1. 기본 정보</h2>
+        <div class="easy-grid-2">
+          <div class="easy-field">
+            <label for="easy-date">작성 날짜</label>
+            <input type="date" id="easy-date" />
+          </div>
+          <div class="easy-field">
+            <label for="easy-recipient">받는 분 (귀하)</label>
+            <input type="text" id="easy-recipient" placeholder="예: 현대건설, 홍길동" />
+          </div>
+        </div>
+        <div class="easy-grid-2">
+          <div class="easy-field">
+            <label for="easy-volume">권 (선택)</label>
+            <input type="text" id="easy-volume" placeholder="비워두셔도 됩니다" />
+          </div>
+          <div class="easy-field">
+            <label for="easy-issue">호 (선택)</label>
+            <input type="text" id="easy-issue" placeholder="비워두셔도 됩니다" />
+          </div>
+        </div>
+      </div>
+
+      <div class="easy-card">
+        <div class="easy-card-header">
+          <h2 class="easy-heading">2. 거래 품목 (최대 14줄)</h2>
+          <button type="button" id="btn-easy-add-row" class="btn btn-secondary btn-sm">+ 품목 추가</button>
+        </div>
+        <div id="easy-items-list" class="easy-items-list">
+          <!-- JS로 품목 카드 렌더링 -->
+        </div>
+      </div>
+
+      <div class="easy-card">
+        <h2 class="easy-heading">3. 정산 및 인수자</h2>
+        <div class="easy-summary-box">
+          <div class="summary-line">
+            <span>공급가액 합계</span>
+            <strong id="easy-summary-supply">0원</strong>
+          </div>
+          <div class="summary-line">
+            <span>세액 합계</span>
+            <strong id="easy-summary-tax">0원</strong>
+          </div>
+          <div class="summary-line total">
+            <span>합계 금액</span>
+            <strong id="easy-summary-total">0원</strong>
+          </div>
+        </div>
+
+        <div class="easy-grid-2">
+          <div class="easy-field">
+            <label for="easy-prev-balance">전잔금</label>
+            <input type="text" id="easy-prev-balance" inputmode="numeric" placeholder="0" />
+          </div>
+          <div class="easy-field">
+            <label for="easy-paid">입금액</label>
+            <input type="text" id="easy-paid" inputmode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div class="easy-grid-2">
+          <div class="easy-field">
+            <label for="easy-remaining">잔금 (자동 계산)</label>
+            <input type="text" id="easy-remaining" inputmode="numeric" placeholder="0" />
+          </div>
+          <div class="easy-field">
+            <label for="easy-receiver">인수자</label>
+            <input type="text" id="easy-receiver" placeholder="인수자 성함" />
+          </div>
+        </div>
+
+        <div class="easy-bottom-cta">
+          <button type="button" id="btn-easy-preview" class="btn btn-primary btn-block">
+            📄 완성된 명세표 확인하기
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 갤러리 저장 / 이미지 미리보기 모달 -->
+  <div id="image-modal" class="modal-backdrop no-print hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="image-modal-title">명세표 이미지 저장</h2>
+        <button type="button" class="modal-close" data-close="image-modal" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-guide">
+          <strong>갤러리에 저장하는 방법</strong>
+          <p>아래 <b>[사진 파일 저장]</b> 또는 <b>[공유 / 갤러리 저장]</b> 버튼을 누르시거나, 아이폰·카톡에서는 아래 명세표 그림을 <b>손가락으로 꾹 눌러 "이미지 저장"</b>을 선택하세요.</p>
+        </div>
+
+        <div class="preview-image-frame">
+          <img id="generated-preview-img" alt="완성된 선진종합중기 거래명세표 이미지" />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-modal-download" class="btn btn-primary">
+            📥 사진 파일 저장
+          </button>
+          <button type="button" id="btn-modal-share" class="btn btn-accent hidden">
+            📤 공유 / 갤러리 저장
+          </button>
+          <button type="button" id="btn-modal-copy" class="btn btn-secondary">
+            📋 이미지 복사
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 보관함(이전 내역 불러오기) 모달 -->
+  <div id="history-modal" class="modal-backdrop no-print hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h2 id="history-modal-title">보관된 거래명세표</h2>
+        <button type="button" class="modal-close" data-close="history-modal" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="history-desc">이 기기에 저장해 둔 명세표 목록입니다. 눌러서 바로 불러오거나 수정할 수 있습니다.</p>
+        <div id="history-list" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 안내 토스트 -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
