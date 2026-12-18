@@ -1017,11 +1017,11 @@
     drawTextFit('합계', X0 + totalLabelW / 2, y + totalBarH * 0.34, totalLabelW - 10, 35, '800');
     drawTextFit('금액', X0 + totalLabelW / 2, y + totalBarH * 0.70, totalLabelW - 10, 35, '800');
 
-    const wonAnchorX = X0 + contentW * 0.59;
+    const wonAnchorX = X0 + contentW * 0.575;
     const barMidY = y + totalBarH / 2;
     drawTextFit(totals.totalKoreanStr, wonAnchorX - 18, barMidY, wonAnchorX - colXs[1] - 34, 40, '700', 'right', ENTRY_INK);
-    drawTextFit('원정( ₩', wonAnchorX, barMidY, 170, 42, '800', 'left', FORM_INK);
-    drawTextFit(totals.totalNumberStr, X1 - 56, barMidY, X1 - (wonAnchorX + 150) - 56, 44, '800', 'right', ENTRY_INK);
+    drawTextFit('원정  ( ₩', wonAnchorX, barMidY, 195, 42, '800', 'left', FORM_INK);
+    drawTextFit(totals.totalNumberStr, X1 - 56, barMidY, X1 - (wonAnchorX + 175) - 56, 44, '800', 'right', ENTRY_INK);
     drawTextFit(')', X1 - 24, barMidY, 30, 44, '700', 'right', FORM_INK);
 
     y += totalBarH;
