@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261220a" />
+  <link rel="stylesheet" href="styles.css?v=20261220b" />
 </head>
 <body>
   <!-- 상단 설정 영역 (모바일에서는 자연스럽게 스크롤되어 화면을 넓게 확보, 인쇄 시 숨김) -->
@@ -195,32 +195,19 @@
             </tfoot>
           </table>
 
-          <!-- 하단 정산 영역 (전잔금 / 합계 / 입금 / 잔금 / 인수자) -->
+          <!-- 하단 영역 (비고 / 계좌번호) -->
           <div class="sheet-footer">
             <div class="footer-row footer-row-1">
-              <div class="ft-label ft-prev-label">전 잔 금</div>
-              <div class="ft-value ft-prev-val">
-                <input type="text" id="field-prev-balance" class="cell-input align-right" inputmode="numeric" aria-label="전잔금" />
-              </div>
-              <div class="ft-label ft-grand-label">합 &nbsp;&nbsp; 계</div>
-              <div class="ft-value ft-grand-val">
-                <input type="text" id="field-grand-total" class="cell-input align-right bold-text" inputmode="numeric" aria-label="합계" />
+              <div class="ft-label ft-wide-label">비 &nbsp;&nbsp; 고</div>
+              <div class="ft-value ft-wide-val">
+                <input type="text" id="field-memo" class="cell-input align-left" placeholder="" aria-label="비고" />
               </div>
             </div>
 
             <div class="footer-row footer-row-2">
-              <div class="ft-label ft-paid-label">입 금</div>
-              <div class="ft-value ft-paid-val">
-                <input type="text" id="field-paid" class="cell-input align-right" inputmode="numeric" aria-label="입금" />
-              </div>
-              <div class="ft-label ft-remain-label">잔 금</div>
-              <div class="ft-value ft-remain-val">
-                <input type="text" id="field-remaining" class="cell-input align-right bold-text" inputmode="numeric" aria-label="잔금" />
-              </div>
-              <div class="ft-label ft-receiver-label">인수자</div>
-              <div class="ft-value ft-receiver-val">
-                <input type="text" id="field-receiver" class="cell-input align-center" aria-label="인수자" />
-                <span class="receiver-seal" aria-hidden="true">인</span>
+              <div class="ft-label ft-wide-label">계좌번호</div>
+              <div id="display-bank-account" class="ft-value ft-wide-val fixed-stamp bank-account-text">
+                부산은행 089-02-016873-0 (예금주: 오순자)
               </div>
             </div>
           </div>
@@ -255,7 +242,7 @@
       </div>
 
       <div class="easy-card">
-        <h2 class="easy-heading">3. 정산 및 인수자</h2>
+        <h2 class="easy-heading">3. 합계 및 비고</h2>
         <div class="easy-summary-box">
           <div class="summary-line">
             <span>공급가액 합계</span>
@@ -271,25 +258,14 @@
           </div>
         </div>
 
-        <div class="easy-grid-2">
-          <div class="easy-field">
-            <label for="easy-prev-balance">전잔금</label>
-            <input type="text" id="easy-prev-balance" inputmode="numeric" placeholder="0" />
-          </div>
-          <div class="easy-field">
-            <label for="easy-paid">입금액</label>
-            <input type="text" id="easy-paid" inputmode="numeric" placeholder="0" />
-          </div>
+        <div class="easy-field">
+          <label for="easy-memo">비고 (필요 시 입력)</label>
+          <input type="text" id="easy-memo" placeholder="전달사항이나 메모를 입력하세요" />
         </div>
-        <div class="easy-grid-2">
-          <div class="easy-field">
-            <label for="easy-remaining">잔금 (자동 계산)</label>
-            <input type="text" id="easy-remaining" inputmode="numeric" placeholder="0" />
-          </div>
-          <div class="easy-field">
-            <label for="easy-receiver">인수자</label>
-            <input type="text" id="easy-receiver" placeholder="인수자 성함" />
-          </div>
+
+        <div class="easy-bank-box">
+          <span class="easy-bank-label">입금 계좌번호 (자동 표시)</span>
+          <strong id="easy-bank-account">부산은행 089-02-016873-0 (예금주: 오순자)</strong>
         </div>
 
         <div class="easy-bottom-cta">
@@ -345,6 +321,6 @@
   <!-- 안내 토스트 -->
   <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261220a"></script>
+  <script src="app.js?v=20261220b"></script>
 </body>
 </html>

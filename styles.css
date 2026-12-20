@@ -907,38 +907,44 @@ select {
   border-right: none;
 }
 
-/* 계(49%) 및 단가|공급가액(70.5%) 세로선과 정확히 수직 정렬 */
-.ft-prev-label { width: 15.5%; }
-.ft-prev-val { width: 33.5%; }
-.ft-grand-label { width: 21.5%; }
-.ft-grand-val { width: 29.5%; }
-
-.ft-paid-label { width: 10.5%; }
-.ft-paid-val { width: 23%; }
-.ft-remain-label { width: 10.5%; }
-.ft-remain-val { width: 23.5%; }
-.ft-receiver-label { width: 10.5%; }
-.ft-receiver-val {
-  width: 22%;
-  padding-right: 28px;
+/* 비고 / 계좌번호 2행 (좌측 라벨 15.5% 동일 정렬) */
+.ft-wide-label {
+  width: 15.5%;
 }
 
-.receiver-seal {
-  position: absolute;
-  right: 7px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 21px;
-  height: 21px;
-  border: 1.2px solid var(--form-border);
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
+.ft-wide-val {
+  width: 84.5%;
+}
+
+.bank-account-text {
+  padding: 2px 12px;
+  font-size: 16.5px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
   justify-content: center;
-  font-size: 11.5px;
+}
+
+.easy-bank-box {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.easy-bank-label {
+  font-size: 0.82rem;
   font-weight: 700;
-  color: var(--form-ink);
-  pointer-events: none;
+  color: #475569;
+}
+
+.easy-bank-box strong {
+  font-size: 0.98rem;
+  color: #1d4ed8;
+  font-variant-numeric: tabular-nums;
 }
 
 /* =========================================================

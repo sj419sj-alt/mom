@@ -16,6 +16,7 @@
       addressLine2: '38번길9(사직동)',
       bizType: '건 설 업',
       bizItem: '건설기계대여업',
+      bankAccount: '부산은행 089-02-016873-0 (예금주: 오순자)',
     }),
     heo: Object.freeze({
       id: 'heo',
@@ -26,6 +27,7 @@
       addressLine2: '38번길9(사직동)',
       bizType: '건설기계 도급 및 대여',
       bizItem: '중기 대여',
+      bankAccount: '부산은행 021-02-037120-7 (예금주: 허중완)',
     }),
   });
 
@@ -101,15 +103,11 @@
       recipient: '',
       rows: Array.from({ length: ROW_COUNT }, createEmptyRow),
       sumUnitNote: '',
-      prevBalance: '',
-      paid: '',
-      receiver: '',
+      memo: '',
       manualTotalKorean: null,
       manualTotalNumber: null,
       manualSumSupply: null,
       manualSumTax: null,
-      manualGrandTotal: null,
-      manualRemaining: null,
     };
   }
 
@@ -163,11 +161,8 @@
     fieldSumSupply: document.getElementById('field-sum-supply'),
     fieldSumTax: document.getElementById('field-sum-tax'),
 
-    fieldPrevBalance: document.getElementById('field-prev-balance'),
-    fieldGrandTotal: document.getElementById('field-grand-total'),
-    fieldPaid: document.getElementById('field-paid'),
-    fieldRemaining: document.getElementById('field-remaining'),
-    fieldReceiver: document.getElementById('field-receiver'),
+    fieldMemo: document.getElementById('field-memo'),
+    displayBankAccount: document.getElementById('display-bank-account'),
 
     // 간편 입력 DOM
     easyDate: document.getElementById('easy-date'),
@@ -177,10 +172,8 @@
     easySummarySupply: document.getElementById('easy-summary-supply'),
     easySummaryTax: document.getElementById('easy-summary-tax'),
     easySummaryTotal: document.getElementById('easy-summary-total'),
-    easyPrevBalance: document.getElementById('easy-prev-balance'),
-    easyPaid: document.getElementById('easy-paid'),
-    easyRemaining: document.getElementById('easy-remaining'),
-    easyReceiver: document.getElementById('easy-receiver'),
+    easyMemo: document.getElementById('easy-memo'),
+    easyBankAccount: document.getElementById('easy-bank-account'),
     btnEasyPreview: document.getElementById('btn-easy-preview'),
 
     // 모달 & 토스트
@@ -326,25 +319,6 @@
         ? (Number.isFinite(finalSupply) ? finalSupply : 0) + (Number.isFinite(finalTax) ? finalTax : 0)
         : NaN;
 
-    const prevVal = parseNumber(state.prevBalance);
-    const paidVal = parseNumber(state.paid);
-
-    const autoGrandTotal =
-      Number.isFinite(currentTotal) || Number.isFinite(prevVal)
-        ? (Number.isFinite(currentTotal) ? currentTotal : 0) + (Number.isFinite(prevVal) ? prevVal : 0)
-        : NaN;
-
-    const finalGrandTotal =
-      state.manualGrandTotal !== null ? parseNumber(state.manualGrandTotal) : autoGrandTotal;
-
-    const autoRemaining =
-      Number.isFinite(finalGrandTotal) || Number.isFinite(paidVal)
-        ? (Number.isFinite(finalGrandTotal) ? finalGrandTotal : 0) - (Number.isFinite(paidVal) ? paidVal : 0)
-        : NaN;
-
-    const finalRemaining =
-      state.manualRemaining !== null ? parseNumber(state.manualRemaining) : autoRemaining;
-
     const displayTotalNumber =
       state.manualTotalNumber !== null
         ? state.manualTotalNumber
@@ -376,18 +350,6 @@
           : Number.isFinite(finalTax) && finalTax !== 0
             ? formatInt(finalTax)
             : '',
-      grandTotalStr:
-        state.manualGrandTotal !== null
-          ? state.manualGrandTotal
-          : Number.isFinite(finalGrandTotal) && finalGrandTotal !== 0
-            ? formatInt(finalGrandTotal)
-            : '',
-      remainingStr:
-        state.manualRemaining !== null
-          ? state.manualRemaining
-          : Number.isFinite(finalRemaining) && (Number.isFinite(paidVal) || Number.isFinite(prevVal))
-            ? formatInt(finalRemaining)
-            : '',
       totalNumberStr: displayTotalNumber,
       totalKoreanStr: displayTotalKorean,
       rawSupply: Number.isFinite(finalSupply) ? finalSupply : 0,
@@ -401,8 +363,6 @@
     state.manualTotalNumber = null;
     state.manualSumSupply = null;
     state.manualSumTax = null;
-    state.manualGrandTotal = null;
-    state.manualRemaining = null;
   }
 
   /* =========================================================
@@ -514,11 +474,11 @@
     setVal(el.fieldSumSupply, totals.sumSupplyStr);
     setVal(el.fieldSumTax, totals.sumTaxStr);
 
-    setVal(el.fieldPrevBalance, state.prevBalance);
-    setVal(el.fieldGrandTotal, totals.grandTotalStr);
-    setVal(el.fieldPaid, state.paid);
-    setVal(el.fieldRemaining, totals.remainingStr);
-    setVal(el.fieldReceiver, state.receiver);
+    setVal(el.fieldMemo, state.memo || '');
+    el.displayBankAccount.textContent = supplier.bankAccount;
+    if (el.easyBankAccount) {
+      el.easyBankAccount.textContent = supplier.bankAccount;
+    }
   }
 
   /* =========================================================
@@ -548,9 +508,8 @@
     }
 
     el.easyRecipient.value = state.recipient;
-    el.easyPrevBalance.value = state.prevBalance;
-    el.easyPaid.value = state.paid;
-    el.easyReceiver.value = state.receiver;
+    el.easyMemo.value = state.memo || '';
+    el.easyBankAccount.textContent = getCurrentSupplier().bankAccount;
 
     easyVisibleRows = Math.max(easyVisibleRows, getActiveEasyRowCount());
     easyVisibleRows = Math.min(ROW_COUNT, easyVisibleRows);
@@ -612,9 +571,6 @@
     el.easySummarySupply.textContent = `${formatInt(totals.rawSupply)}원`;
     el.easySummaryTax.textContent = `${formatInt(totals.rawTax)}원`;
     el.easySummaryTotal.textContent = `${formatInt(totals.rawTotal)}원`;
-    if (document.activeElement !== el.easyRemaining) {
-      el.easyRemaining.value = totals.remainingStr;
-    }
   }
 
   function escapeAttr(str) {
@@ -1073,49 +1029,24 @@
     line(X0, y, X1, y, 3.2);
 
     // -----------------------------------------
-    // 5. 하단 정산 영역 (계 우측선 colXs[3] & 단가|공급가액선 colXs[5] 정확히 일치)
+    // 5. 하단 영역 (1행: 비고 / 2행: 사업자별 계좌번호)
     // -----------------------------------------
-    const f1x1 = X0 + Math.round(contentW * 0.155);
-    const f1x2 = colXs[3];
-    const f1x3 = colXs[5];
+    const ftLabelX = X0 + Math.round(contentW * 0.155);
 
-    line(f1x1, y, f1x1, y + ftH1, 2);
-    line(f1x2, y, f1x2, y + ftH1, 2);
-    line(f1x3, y, f1x3, y + ftH1, 2);
-
+    // 1행: 비고
+    line(ftLabelX, y, ftLabelX, y + ftH1, 2);
     const ft1MidY = y + ftH1 / 2;
-    drawTextFit('전 잔 금', (X0 + f1x1) / 2, ft1MidY, f1x1 - X0 - 16, 33, '700', 'center', FORM_INK);
-    drawTextFit(state.prevBalance, f1x2 - 18, ft1MidY, f1x2 - f1x1 - 30, 32, '600', 'right', ENTRY_INK);
-    drawTextFit('합   계', (f1x2 + f1x3) / 2, ft1MidY, f1x3 - f1x2 - 16, 33, '700', 'center', FORM_INK);
-    drawTextFit(totals.grandTotalStr, X1 - 18, ft1MidY, X1 - f1x3 - 30, 34, '700', 'right', ENTRY_INK);
+    drawTextFit('비   고', (X0 + ftLabelX) / 2, ft1MidY, ftLabelX - X0 - 16, 33, '700', 'center', FORM_INK);
+    drawTextFit(state.memo || '', ftLabelX + 20, ft1MidY, X1 - ftLabelX - 40, 31, '500', 'left', ENTRY_INK);
 
     y += ftH1;
     line(X0, y, X1, y, 2.8);
 
-    const f2x1 = X0 + Math.round(contentW * 0.105);
-    const f2x2 = f2x1 + Math.round(contentW * 0.23);
-    const f2x3 = f2x2 + Math.round(contentW * 0.105);
-    const f2x4 = f2x3 + Math.round(contentW * 0.235);
-    const f2x5 = f2x4 + Math.round(contentW * 0.105);
-
-    [f2x1, f2x2, f2x3, f2x4, f2x5].forEach((fx) => line(fx, y, fx, y + ftH2, 2));
-
+    // 2행: 계좌번호 (선택된 사업자의 부산은행 계좌 자동 표시)
+    line(ftLabelX, y, ftLabelX, y + ftH2, 2);
     const ft2MidY = y + ftH2 / 2;
-    drawTextFit('입 금', (X0 + f2x1) / 2, ft2MidY, f2x1 - X0 - 12, 33, '700', 'center', FORM_INK);
-    drawTextFit(state.paid, f2x2 - 16, ft2MidY, f2x2 - f2x1 - 28, 32, '600', 'right', ENTRY_INK);
-    drawTextFit('잔 금', (f2x2 + f2x3) / 2, ft2MidY, f2x3 - f2x2 - 12, 33, '700', 'center', FORM_INK);
-    drawTextFit(totals.remainingStr, f2x4 - 16, ft2MidY, f2x4 - f2x3 - 28, 32, '700', 'right', ENTRY_INK);
-    drawTextFit('인수자', (f2x4 + f2x5) / 2, ft2MidY, f2x5 - f2x4 - 10, 32, '700', 'center', FORM_INK);
-    drawTextFit(state.receiver, f2x5 + (X1 - f2x5 - 66) / 2, ft2MidY, X1 - f2x5 - 76, 32, '600', 'center', ENTRY_INK);
-
-    // 인수자 (인)
-    const recSealX = X1 - 36;
-    ctx.beginPath();
-    ctx.arc(recSealX, ft2MidY, 21, 0, Math.PI * 2);
-    ctx.strokeStyle = FORM_INK;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    drawTextFit('인', recSealX, ft2MidY + 1, 30, 23, '700', 'center', FORM_INK);
+    drawTextFit('계좌번호', (X0 + ftLabelX) / 2, ft2MidY, ftLabelX - X0 - 16, 33, '700', 'center', FORM_INK);
+    drawTextFit(supplier.bankAccount, (ftLabelX + X1) / 2, ft2MidY, X1 - ftLabelX - 36, 34, '800', 'center', STAMP_INK);
 
     const bottomY = y + ftH2;
 
@@ -1377,7 +1308,7 @@
     bindSimple(el.fieldMonth, 'month');
     bindSimple(el.fieldDay, 'day');
     bindSimple(el.fieldSumUnit, 'sumUnitNote');
-    bindSimple(el.fieldReceiver, 'receiver');
+    bindSimple(el.fieldMemo, 'memo');
 
     // 거래처명 (긴 이름 자동 줄바꿈 & 글자 크기 조절)
     el.fieldRecipient.addEventListener('input', () => {
@@ -1410,7 +1341,7 @@
       }
     });
 
-    // 계 / 정산 수동 수정 및 자동 연동
+    // 계 수동 수정 및 자동 연동
     el.fieldSumSupply.addEventListener('input', () => {
       state.manualSumSupply = el.fieldSumSupply.value;
       saveDraft();
@@ -1434,59 +1365,6 @@
       if (state.manualSumTax !== null) {
         const formatted = sanitizeMoneyInput(state.manualSumTax);
         state.manualSumTax = formatted === '' ? null : formatted;
-        saveDraft();
-        syncPaperView(false);
-      }
-    });
-
-    el.fieldPrevBalance.addEventListener('input', () => {
-      state.prevBalance = el.fieldPrevBalance.value;
-      state.manualGrandTotal = null;
-      state.manualRemaining = null;
-      saveDraft();
-      syncPaperView(true);
-    });
-    el.fieldPrevBalance.addEventListener('blur', () => {
-      state.prevBalance = sanitizeMoneyInput(state.prevBalance);
-      saveDraft();
-      syncPaperView(false);
-    });
-
-    el.fieldGrandTotal.addEventListener('input', () => {
-      state.manualGrandTotal = el.fieldGrandTotal.value;
-      state.manualRemaining = null;
-      saveDraft();
-      syncPaperView(true);
-    });
-    el.fieldGrandTotal.addEventListener('blur', () => {
-      if (state.manualGrandTotal !== null) {
-        const formatted = sanitizeMoneyInput(state.manualGrandTotal);
-        state.manualGrandTotal = formatted === '' ? null : formatted;
-        saveDraft();
-        syncPaperView(false);
-      }
-    });
-
-    el.fieldPaid.addEventListener('input', () => {
-      state.paid = el.fieldPaid.value;
-      state.manualRemaining = null;
-      saveDraft();
-      syncPaperView(true);
-    });
-    el.fieldPaid.addEventListener('blur', () => {
-      state.paid = sanitizeMoneyInput(state.paid);
-      saveDraft();
-      syncPaperView(false);
-    });
-
-    el.fieldRemaining.addEventListener('input', () => {
-      state.manualRemaining = el.fieldRemaining.value;
-      saveDraft();
-    });
-    el.fieldRemaining.addEventListener('blur', () => {
-      if (state.manualRemaining !== null) {
-        const formatted = sanitizeMoneyInput(state.manualRemaining);
-        state.manualRemaining = formatted === '' ? null : formatted;
         saveDraft();
         syncPaperView(false);
       }
@@ -1543,56 +1421,11 @@
       saveDraft();
       syncPaperView(false);
     });
-    el.easyReceiver.addEventListener('input', () => {
-      state.receiver = el.easyReceiver.value;
-      saveDraft();
-      syncPaperView(false);
-    });
 
-    el.easyPrevBalance.addEventListener('input', () => {
-      state.prevBalance = el.easyPrevBalance.value;
-      state.manualGrandTotal = null;
-      state.manualRemaining = null;
+    el.easyMemo.addEventListener('input', () => {
+      state.memo = el.easyMemo.value;
       saveDraft();
       syncPaperView(false);
-      updateEasySummaries();
-    });
-    el.easyPrevBalance.addEventListener('blur', () => {
-      state.prevBalance = sanitizeMoneyInput(state.prevBalance);
-      el.easyPrevBalance.value = state.prevBalance;
-      saveDraft();
-      syncPaperView(false);
-      updateEasySummaries();
-    });
-
-    el.easyPaid.addEventListener('input', () => {
-      state.paid = el.easyPaid.value;
-      state.manualRemaining = null;
-      saveDraft();
-      syncPaperView(false);
-      updateEasySummaries();
-    });
-    el.easyPaid.addEventListener('blur', () => {
-      state.paid = sanitizeMoneyInput(state.paid);
-      el.easyPaid.value = state.paid;
-      saveDraft();
-      syncPaperView(false);
-      updateEasySummaries();
-    });
-
-    el.easyRemaining.addEventListener('input', () => {
-      state.manualRemaining = el.easyRemaining.value;
-      saveDraft();
-      syncPaperView(false);
-    });
-    el.easyRemaining.addEventListener('blur', () => {
-      if (state.manualRemaining !== null) {
-        const formatted = sanitizeMoneyInput(state.manualRemaining);
-        state.manualRemaining = formatted === '' ? null : formatted;
-        el.easyRemaining.value = formatted;
-        saveDraft();
-        syncPaperView(false);
-      }
     });
 
     el.btnEasyAddRow.addEventListener('click', () => {
