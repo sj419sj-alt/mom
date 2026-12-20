@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261218d" />
+  <link rel="stylesheet" href="styles.css?v=20261220a" />
 </head>
 <body>
   <!-- 상단 설정 영역 (모바일에서는 자연스럽게 스크롤되어 화면을 넓게 확보, 인쇄 시 숨김) -->
@@ -94,8 +94,9 @@
             <!-- 좌측: 공급받는자 & 날짜 -->
             <div class="meta-left">
               <div class="date-row">
-                <span class="date-prefix">20</span>
-                <input type="text" id="field-year" class="date-input" inputmode="numeric" maxlength="2" aria-label="연도 뒤 두 자리" />
+                <span class="year-group">
+                  <span class="date-prefix">20</span><input type="text" id="field-year" class="date-input date-year-input" inputmode="numeric" maxlength="2" aria-label="연도 뒤 두 자리" />
+                </span>
                 <span class="date-label">년</span>
                 <input type="text" id="field-month" class="date-input" inputmode="numeric" maxlength="2" aria-label="월" />
                 <span class="date-label">월</span>
@@ -344,6 +345,6 @@
   <!-- 안내 토스트 -->
   <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261218f"></script>
+  <script src="app.js?v=20261220a"></script>
 </body>
 </html>

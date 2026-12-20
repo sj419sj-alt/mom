@@ -96,8 +96,8 @@
       supplierId: 'oh',
       copyType: '공급받는자용',
       year: today.year,
-      month: today.month,
-      day: today.day,
+      month: '',
+      day: '',
       recipient: '',
       rows: Array.from({ length: ROW_COUNT }, createEmptyRow),
       sumUnitNote: '',
@@ -425,10 +425,10 @@
       const merged = {
         ...base,
         ...parsed,
-        // 사이트에 들어올 때마다 날짜는 항상 오늘 날짜로 표시
+        // 사이트에 들어올 때마다 연도만 올해로 표시하고 월·일은 비워둠
         year: today.year,
-        month: today.month,
-        day: today.day,
+        month: '',
+        day: '',
       };
       merged.rows = Array.from({ length: ROW_COUNT }, (_, i) => normalizeRow(parsed.rows[i]));
       return merged;
@@ -928,12 +928,20 @@
     line(X0, y + r1H, rightX, y + r1H, 2);
     line(X0, y + r1H + r2H + r3H, rightX, y + r1H + r2H + r3H, 2);
 
-    // 날짜
+    // 날짜 (20과 연도를 딱 붙여 2026년으로 표시, 월·일은 입력 시에만 숫자 표시)
     const dateMidY = y + r1H / 2;
-    const yr = state.year ? state.year : '  ';
-    const mo = state.month ? state.month : '  ';
-    const da = state.day ? state.day : '  ';
-    drawTextFit(`20 ${yr} 년   ${mo} 월   ${da} 일`, X0 + leftW / 2, dateMidY, leftW - 32, 34, '700', 'center', ENTRY_INK);
+    const dateStartX = X0 + leftW / 2 - 205;
+    const yearStr = `20${state.year || ''}`;
+    drawTextFit(yearStr, dateStartX, dateMidY, 100, 34, '700', 'left', ENTRY_INK);
+    drawTextFit('년', dateStartX + 92, dateMidY, 44, 34, '700', 'left', FORM_INK);
+    if (state.month) {
+      drawTextFit(state.month, dateStartX + 224, dateMidY, 76, 34, '700', 'right', ENTRY_INK);
+    }
+    drawTextFit('월', dateStartX + 234, dateMidY, 44, 34, '700', 'left', FORM_INK);
+    if (state.day) {
+      drawTextFit(state.day, dateStartX + 364, dateMidY, 76, 34, '700', 'right', ENTRY_INK);
+    }
+    drawTextFit('일', dateStartX + 374, dateMidY, 44, 34, '700', 'left', FORM_INK);
 
     // 귀하 (넓어진 영역 + 긴 거래처명 2줄 지원)
     const recMidY = y + r1H + (r2H + r3H) / 2;
@@ -1121,10 +1129,11 @@
 
   function buildFileName() {
     const supplier = getCurrentSupplier();
-    const yy = state.year ? `20${state.year.padStart(2, '0')}` : '';
-    const mm = state.month ? state.month.padStart(2, '0') : '';
-    const dd = state.day ? state.day.padStart(2, '0') : '';
-    const datePart = yy && mm && dd ? `${yy}${mm}${dd}` : '날짜미지정';
+    const today = getTodayParts();
+    const yy = state.year ? `20${state.year.padStart(2, '0')}` : `20${today.year}`;
+    const mm = state.month ? state.month.padStart(2, '0') : today.month.padStart(2, '0');
+    const dd = state.day ? state.day.padStart(2, '0') : today.day.padStart(2, '0');
+    const datePart = `${yy}${mm}${dd}`;
     const recClean = (state.recipient || '')
       .trim()
       .replace(/\r?\n/g, ' ')
