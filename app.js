@@ -768,7 +768,7 @@
     const rowH = 74;
     const subH = 78;
     const ftH1 = 80;
-    const ftH2 = 82;
+    const ftH2 = 92;
 
     const contentH = topH + metaH + totalBarH + thH + ROW_COUNT * rowH + subH + ftH1 + ftH2;
     const W = contentW + MARGIN * 2; // 1626
@@ -1042,11 +1042,9 @@
     y += ftH1;
     line(X0, y, X1, y, 2.8);
 
-    // 2행: 계좌번호 (선택된 사업자의 부산은행 계좌 자동 표시)
-    line(ftLabelX, y, ftLabelX, y + ftH2, 2);
+    // 2행: 계좌번호만 라벨 없이 전체 중앙에 크게 표시
     const ft2MidY = y + ftH2 / 2;
-    drawTextFit('계좌번호', (X0 + ftLabelX) / 2, ft2MidY, ftLabelX - X0 - 16, 33, '700', 'center', FORM_INK);
-    drawTextFit(supplier.bankAccount, (ftLabelX + X1) / 2, ft2MidY, X1 - ftLabelX - 36, 34, '800', 'center', STAMP_INK);
+    drawTextFit(supplier.bankAccount, (X0 + X1) / 2, ft2MidY, contentW - 48, 41, '800', 'center', STAMP_INK);
 
     const bottomY = y + ftH2;
 

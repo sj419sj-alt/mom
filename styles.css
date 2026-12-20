@@ -907,7 +907,7 @@ select {
   border-right: none;
 }
 
-/* 비고 / 계좌번호 2행 (좌측 라벨 15.5% 동일 정렬) */
+/* 비고 / 계좌번호 2행 */
 .ft-wide-label {
   width: 15.5%;
 }
@@ -916,10 +916,18 @@ select {
   width: 84.5%;
 }
 
+.footer-row-2 {
+  height: 42px;
+}
+
+.ft-full-val {
+  width: 100%;
+}
+
 .bank-account-text {
   padding: 2px 12px;
-  font-size: 16.5px;
-  letter-spacing: 0.02em;
+  font-size: 19.5px;
+  letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
   justify-content: center;
 }
