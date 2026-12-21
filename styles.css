@@ -1416,16 +1416,19 @@ select {
 }
 
 /* =========================================================
-   프린터 인쇄 전용 스타일 (@media print)
+   프린터 인쇄 / PDF 저장 전용 스타일 (@media print)
+   - A4 세로 한 장에 상·하·좌·우 4면 여백 12mm로 완전히 동일하게 출력
    ========================================================= */
 @page {
   size: A4 portrait;
-  margin: 10mm;
+  margin: 12mm;
 }
 
 @media print {
   html,
   body {
+    width: 100% !important;
+    height: 100% !important;
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -1438,6 +1441,8 @@ select {
   }
 
   .app-main {
+    width: 100% !important;
+    height: 100% !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -1445,22 +1450,58 @@ select {
 
   .paper-stage {
     display: block !important;
+    width: 100% !important;
+    height: 100% !important;
     overflow: visible !important;
     padding: 0 !important;
+    margin: 0 !important;
   }
 
   .paper-scaler {
     width: 100% !important;
-    height: auto !important;
+    height: 100% !important;
     transform: none !important;
     margin: 0 !important;
+    padding: 0 !important;
   }
 
   .statement-sheet {
+    display: flex !important;
+    flex-direction: column !important;
     width: 100% !important;
-    padding: 4mm 2mm !important;
+    height: 272mm !important;
+    padding: 0 !important;
+    margin: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .sheet-top,
+  .sheet-meta,
+  .total-bar,
+  .sheet-footer {
+    flex: 0 0 auto !important;
+  }
+
+  .items-table {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-height: 0 !important;
+  }
+
+  .items-table thead tr {
+    height: 10mm !important;
+  }
+
+  .items-table tfoot tr,
+  .subtotal-row td {
+    height: 10.5mm !important;
+  }
+
+  .items-table tbody tr td {
+    height: auto !important;
   }
 
   input::placeholder,
