@@ -95,12 +95,43 @@ select {
   gap: 2px;
 }
 
+.brand-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .brand-title {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #171717;
+}
+
+.btn-install-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-install-app:hover {
+  background: #dbeafe;
+}
+
+.btn-install-app:active {
+  transform: scale(0.97);
 }
 
 .brand-subtitle {

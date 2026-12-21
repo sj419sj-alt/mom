@@ -1460,12 +1460,54 @@
   }
 
   /* =========================================================
+     웹앱(PWA) 서비스 워커 등록 & 홈 화면 설치 버튼
+     ========================================================= */
+  function setupPwa() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
+
+    const installBtn = document.getElementById('btn-install-app');
+    if (!installBtn) return;
+
+    let deferredPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      installBtn.classList.add('hidden');
+      try {
+        deferredPrompt.prompt();
+        const result = await deferredPrompt.userChoice;
+        if (result && result.outcome === 'accepted') {
+          showToast('홈 화면에 앱이 추가되었습니다!');
+        }
+      } catch (_) {}
+      deferredPrompt = null;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+      showToast('홈 화면에 거래명세표 앱이 설치되었습니다!');
+    });
+  }
+
+  /* =========================================================
      초기 실행
      ========================================================= */
   function init() {
     buildItemsTable();
     bindEvents();
     setupPinchZoom();
+    setupPwa();
     syncPaperView(false);
     updateMobilePaperScale();
   }

@@ -8,11 +8,19 @@
   <meta http-equiv="Expires" content="0" />
   <title>선진종합중기 거래명세표</title>
   <meta name="description" content="선진종합중기 거래명세표 작성, 갤러리 이미지 저장 및 프린터 인쇄 웹앱" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="거래명세표" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23ffffff'/%3E%3Cline x1='20' y1='22' x2='44' y2='22' stroke='%231d4ed8' stroke-width='3'/%3E%3Cline x1='20' y1='31' x2='44' y2='31' stroke='%2394a3b8' stroke-width='2.5'/%3E%3Cline x1='20' y1='39' x2='44' y2='39' stroke='%2394a3b8' stroke-width='2.5'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261220c" />
+  <link rel="stylesheet" href="styles.css?v=20261221a" />
 </head>
 <body>
   <!-- 상단 설정 영역 (모바일에서는 자연스럽게 스크롤되어 화면을 넓게 확보, 인쇄 시 숨김) -->
@@ -20,7 +28,12 @@
     <div class="toolbar-inner">
       <div class="toolbar-top-row">
         <div class="toolbar-brand">
-          <h1 class="brand-title">선진종합중기 거래명세표</h1>
+          <div class="brand-heading-row">
+            <h1 class="brand-title">선진종합중기 거래명세표</h1>
+            <button type="button" id="btn-install-app" class="btn-install-app hidden">
+              <span aria-hidden="true">📲</span> 앱 설치
+            </button>
+          </div>
           <p class="brand-subtitle">내용을 수정한 뒤 갤러리 저장 또는 인쇄하세요</p>
         </div>
 
@@ -320,6 +333,6 @@
   <!-- 안내 토스트 -->
   <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261220c"></script>
+  <script src="app.js?v=20261221a"></script>
 </body>
 </html>
